@@ -99,7 +99,7 @@ jobs:
       # Pre-release: create (or update) a pre-release via the action.
       - name: Upload to pre-release
         if: needs.check-stable.outputs.prerelease == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: ${{ matrix.binary }}
           generate_release_notes: true
