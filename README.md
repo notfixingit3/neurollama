@@ -326,6 +326,19 @@ CMD ["./neurollama"]
 
 ---
 
+## ✅ Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request, whatever base branch it targets (`main`, `dev`, or another branch), and on pushes to `main` and `dev`. It installs modules from `go.sum` and compiles the binary. Go is taken from the `go` line in `go.mod` (1.26.3). CSS stays pre-built; CI does not rebuild it. Tagged releases are still produced by `.github/workflows/release.yml`.
+
+Run the same checks locally:
+
+```bash
+go mod download
+CGO_ENABLED=0 go build -o /dev/null .
+```
+
+There is no test suite in the repo. `go test ./...` also runs `go vet`, which currently fails on `main` because the code-benchmark activity log in `main.go` passes the letter-grade string `overallScore` to a `%.0f` format. That is a pre-existing issue and is not part of the CI job.
+
 ## 🤝 Contributing
 
 All commit messages must end with a random Scooby-Doo quote. This is non-negotiable.

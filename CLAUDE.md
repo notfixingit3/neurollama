@@ -38,6 +38,8 @@ DaisyUI v5 CSS is vendored locally in `tailwind/lib/` (committed to the repo).
 | `tailwind/input.css` | CSS entry point (Tailwind v4 + DaisyUI imports + custom styles) |
 | `tailwind/lib/daisyui.css` | Vendored DaisyUI v5 component styles |
 | `tailwind/lib/themes.css` | Vendored DaisyUI v5 themes (includes Nord) |
+| `.github/workflows/ci.yml` | PR and `main`/`dev` CI: `go mod download` + `CGO_ENABLED=0 go build` |
+| `.github/workflows/release.yml` | Tag releases; compile check on push to `dev` only |
 
 ## Running locally
 ```bash
@@ -45,6 +47,16 @@ go run .           # dev
 go build -o neurollama . && ./neurollama   # prod-like
 ```
 Runs on `http://localhost:8811`. Data stored in `data/neurollama.db`.
+
+## CI
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main` and `dev`. Match it locally:
+
+```bash
+go mod download
+CGO_ENABLED=0 go build -o /dev/null .
+```
+
+Go version comes from `go.mod`. There is no test suite. `go test` / `go vet` are not gated: `go vet` fails on a pre-existing `fmt` mismatch in the code-benchmark activity log (`main.go`, `%.0f` with string `overallScore`).
 
 ## DaisyUI v5 notes
 - Uses `data-theme="nord"` on `<html>` — do not add a theme switcher without importing additional theme CSS

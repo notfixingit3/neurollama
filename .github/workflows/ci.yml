@@ -1,0 +1,37 @@
+name: CI
+
+# Pull requests to any base (main, dev, and others) plus pushes to those
+# long-lived branches. Release builds stay in release.yml.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Download modules
+        run: go mod download
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: go build -o /dev/null .
