@@ -1,6 +1,6 @@
 # NEUROLLAMA Roadmap & Feature Todo List
 
-<!-- CI: pull requests (any base) and pushes to main/dev — .github/workflows/ci.yml runs `go mod download` then `CGO_ENABLED=0 go build -o /dev/null .`. Same commands locally. -->
+<!-- CI: pull requests (any base) and pushes to main/dev — .github/workflows/ci.yml runs `go mod download` then `CGO_ENABLED=0 go build -o /dev/null .` (Go 1.27.4 from go.mod; release.yml uses Go 1.27.4 and actions/checkout@v7, actions/setup-go@v7, softprops/action-gh-release@v3). Same commands locally. -->
 
 <!-- v0.2.25-beta.1 — 2026-06-13 -->
 <!-- Ollama Remote Update + SSH Key Store moved from Settings → Fleet; HOME dashboard seeding fix (seedActivityFromDB + lazy fetchModelBenchSummary) -->

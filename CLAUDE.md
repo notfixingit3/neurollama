@@ -4,7 +4,7 @@
 A self-hosted Go web app for managing local and remote Ollama nodes. Nord-themed dashboard with chat playground, model builder, VRAM telemetry, benchmarks, and diagnostics. Single binary deployment.
 
 ## Tech stack
-- **Backend**: Go 1.26.3 + Gin (`main.go`, `db.go`, `db_sqlite.go`, `ollama.go`)
+- **Backend**: Go 1.27.4 + Gin (`main.go`, `db.go`, `db_sqlite.go`, `ollama.go`)
 - **Database**: SQLite via `modernc.org/sqlite` (CGO-free)
 - **Frontend**: Server-rendered Go templates (`templates/index.html`) + vanilla JS (`static/js/app.js`)
 - **CSS**: Tailwind CSS v4 + DaisyUI v5 (Nord theme), compiled to `static/css/output.css`
@@ -56,7 +56,7 @@ go mod download
 CGO_ENABLED=0 go build -o /dev/null .
 ```
 
-Go version comes from `go.mod`. There is no test suite. `go test` / `go vet` are not gated: `go vet` fails on a pre-existing `fmt` mismatch in the code-benchmark activity log (`main.go`, `%.0f` with string `overallScore`).
+Go version comes from `go.mod` (1.27.4). `go vet ./...` and `go test ./...` (covering `db_sqlite_test.go`) pass locally; the CI workflow itself only gates `go mod download` and the `CGO_ENABLED=0` build.
 
 ## DaisyUI v5 notes
 - Uses `data-theme="nord"` on `<html>` — do not add a theme switcher without importing additional theme CSS
