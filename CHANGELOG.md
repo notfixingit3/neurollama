@@ -4,6 +4,13 @@ All notable changes to NEUROLLAMA are documented here.
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Pull request CI** — `.github/workflows/ci.yml` runs on every pull request (any base branch) and on pushes to `main` and `dev`. The job reads the Go version from `go.mod`, downloads modules with `go mod download` (lockfile `go.sum`), and compiles with `CGO_ENABLED=0 go build -o /dev/null .`. Run those two commands locally to match CI. Tagged releases stay in `.github/workflows/release.yml`.
+
+---
+
 ## [v0.2.24] — 2026-06-13
 
 ### Added
