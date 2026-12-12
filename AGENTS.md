@@ -38,12 +38,12 @@ Self-hosted Go web app for managing local & remote Ollama nodes. Nord-themed das
 | CSS/styling | `tailwind/input.css` | Tailwind v4 + DaisyUI imports |
 | DaisyUI components | `tailwind/lib/daisyui.css` | Vendored DaisyUI v5 styles |
 | Themes | `tailwind/lib/themes.css` | Vendored DaisyUI v5 themes (includes Nord) |
-| Docker build | `Dockerfile` | Multi-stage: golang:1.26.3-alpine → alpine:latest |
+| Docker build | `Dockerfile` | Multi-stage: golang:1.27.4-alpine → alpine:latest |
 | Pull request CI | `.github/workflows/ci.yml` | `go mod download` + `CGO_ENABLED=0 go build` on every pull request and on push to `main` and `dev` |
 | CI/CD release | `.github/workflows/release.yml` | Tag-triggered release with auto-generated notes; compile check on push to `dev` only |
 
 ## CONVENTIONS
-- **Go version**: 1.26.3
+- **Go version**: 1.27.4
 - **Frontend**: Vanilla JS only — no React, Vue, etc.
 - **CSS build**: Tailwind v4 standalone CLI binary (`./tailwindcss`) — no Node.js/npm locally
 - **DaisyUI v5 specific**:
@@ -96,7 +96,7 @@ CGO_ENABLED=0 go build -o /dev/null .
 - SSH key store encryption key at `data/ssh_keystore.key` (0600, auto-generated, AES-256-GCM)
 - Server credentials (Bearer tokens, Basic Auth passwords) are redacted from API responses
 - Remote node limitation: Ollama API doesn't expose total VRAM capacity — VRAM percentage bars not meaningful for remote servers
-- Pull request CI (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `main` and `dev`: `go mod download`, then `CGO_ENABLED=0 go build -o /dev/null .`. It does not build CSS — `static/css/output.css` is pre-compiled and committed. There is no `*_test.go` suite. `go vet` / `go test` are not in that job because `go vet` already fails on `main` (`main.go` code-benchmark activity log: `%.0f` with string `overallScore`)
+- Pull request CI (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `main` and `dev`: `go mod download`, then `CGO_ENABLED=0 go build -o /dev/null .`. It does not build CSS — `static/css/output.css` is pre-compiled and committed. `go vet ./...` and `go test ./...` (covering `db_sqlite_test.go`) pass cleanly locally, though CI currently only runs download and build.
 - Release workflow (`.github/workflows/release.yml`) compiles on push to `dev` and builds release binaries on `v*` tags. It does not run on pull requests
 - All `innerHTML` insertions of server/user data MUST use `escapeHTML()` — audit complete as of v0.2.24
 - NeuroWizard shared infrastructure: `_wzLaunch(id, modelfile, newName)` handles all SSE streaming; `launchWz(id)` is the dispatch entry point; `populateWizardSelects()` keeps model selects in sync

@@ -9,6 +9,9 @@ All notable changes to NEUROLLAMA are documented here.
 ### Added
 - **Pull request CI** — `.github/workflows/ci.yml` runs on every pull request (any base branch) and on pushes to `main` and `dev`. The job reads the Go version from `go.mod`, downloads modules with `go mod download` (lockfile `go.sum`), and compiles with `CGO_ENABLED=0 go build -o /dev/null .`. Run those two commands locally to match CI. Tagged releases stay in `.github/workflows/release.yml`.
 
+### Changed
+- **Go 1.27.4 & GitHub Actions upgrades** — bumped the Go toolchain from `1.26.3` to `1.27.4` in `go.mod`, `Dockerfile` (`golang:1.27.4-alpine`), and `.github/workflows/release.yml`; upgraded release workflow actions (`actions/checkout` v4 → v7, `actions/setup-go` v5 → v7, `softprops/action-gh-release` v2 → v3).
+
 ---
 
 ## [v0.2.25-beta.16] — 2026-08-05

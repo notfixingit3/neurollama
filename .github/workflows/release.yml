@@ -20,10 +20,10 @@ jobs:
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version: '1.26.3'
+          go-version: '1.27.4'
       - name: Compile check
         env:
           CGO_ENABLED: 0
@@ -36,7 +36,7 @@ jobs:
     outputs:
       prerelease: ${{ steps.check.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Is this commit on main?
@@ -78,11 +78,11 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
-          go-version: '1.26.3'
+          go-version: '1.27.4'
 
       # CSS is pre-built and committed — no Node/npm needed.
       # To rebuild locally after style changes:
@@ -99,7 +99,7 @@ jobs:
       # Pre-release: create (or update) a pre-release via the action.
       - name: Upload to pre-release
         if: needs.check-stable.outputs.prerelease == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: ${{ matrix.binary }}
           generate_release_notes: true
