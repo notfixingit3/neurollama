@@ -11,6 +11,169 @@ All notable changes to NEUROLLAMA are documented here.
 
 ---
 
+## [v0.2.25-beta.16] — 2026-08-05
+
+### Fixed
+- **Active sub-tab label invisible on hover** — `.bench-subtab:hover` (specificity 0-2-0) overrode `.bench-subtab-active` (0-1-0), so hovering the already-active pill re-applied cyan hover text over its own cyan background, hiding the label and icon. Affected all 15 sub-tab groups sharing the class (Inventory Model List/Hub, Benchmark type selectors, etc). Pinned the active+hover state explicitly.
+
+---
+
+## [v0.2.25-beta.15] — 2026-07-07
+
+### Added
+- **neuro-agent CLI extensions** — added a structured `--help` printout and a dedicated `--version` flag to the metrics daemon. Added configuration fallback support for the `NEURO_AGENT_PORT` environment variable.
+
+---
+
+## [v0.2.25-beta.14] — 2026-07-07
+
+### Fixed
+- **Docker Image Build Compilation** — corrected a critical issue in [Dockerfile](file:///Users/house/Documents/gitlab/ollama-manager/Dockerfile) where source files were explicitly listed instead of compiled as a directory package (`.`), which previously broke the Docker build after splitting `main.go`. Added `.dockerignore` to exclude bloated dev assets from the build context.
+
+---
+
+## [v0.2.25-beta.13] — 2026-07-07
+
+### Added
+- **Database Foreign Key Indexing** — added automatic index creation on `messages(chat_id)`, `rag_chunks(document_id)`, and `rag_documents(embedding_model)` during DB migrations. Eliminates SQLite full-table scans during chat load and vector similarity searches.
+- **Graceful Shutdown Interception** — added SIGINT/SIGTERM handlers to main Go process, closing database handles and releasing lock structures cleanly.
+- **Ingestion-Time Model Validation** — added database-level validation to block uploading mismatched embedding models to existing collections.
+- **Pull Bootstrap Agent Ingestion** — added `/api/fleet/bootstrap` dynamic setup script, `/api/fleet/download-agent/:os/:arch` on-the-fly compiler, and `/api/fleet/register-agent` check-in handler. Supported both Push (SSH) and Pull (Manual Join) options in the fleet UI.
+- **Go Unit Test Suite** — introduced standard Go tests (`db_sqlite_test.go`) validating embedding serialization with isolated in-memory unit tests.
+
+### Fixed
+- **Dependency Security Vulnerabilities** — resolved 6 active vulnerabilities in `quic-go` and `golang.org/x/crypto/ssh` by upgrading to safe library versions. Fixed `gosec` server Slowloris potential vectors (G112) by defining a `ReadHeaderTimeout` on all `http.Server` config structs.
+
+---
+
+## [v0.2.25-beta.12] — 2026-07-07
+
+### Added
+- **Dynamic context-driven timeouts** — removed the fixed 10s HTTP client timeout on Ollama requests in favor of context propagation. Streaming endpoints (chat, generate, builder) propagate client cancellation immediately to conserve remote node GPU resources. Background health pollers employ 3–5s timeouts.
+- **Binary float32 vector embeddings** — optimized RAG storage by converting high-dimensional float vectors from verbose JSON strings to compact binary BLOBs, reducing database space by ~70%. Added dimension checks to queries to prevent mismatched models.
+- **Data-preserving SQLite migration** — auto-converts all legacy JSON string vectors in `rag_chunks` to binary BLOBs on startup.
+
+### Changed
+- **Refactored backend architecture** — decoupled the 8,300+ line `main.go` file into 11 domain-focused handler files (`handlers_servers.go`, `handlers_models.go`, `handlers_chat.go`, `handlers_chat_history.go`, `handlers_fleet.go`, `handlers_benchmarks.go`, `handlers_rag.go`, `handlers_preferences.go`, `handlers_keys.go`, `handlers_diagnostics.go`, and `handlers_optimizer.go`).
+
+### Fixed
+- **Code benchmark log formatting mismatch** — resolved a `go vet` compile issue where the overall score string was formatted as a percentage float.
+
+---
+
+## [v0.2.25-beta.11] — 2026-07-02
+
+### Fixed
+- **Benchmark "Test All" with Untested filter** — batch queue was built ignoring the untested filter, so tested model names were injected into the model select as non-existent options. The select value silently stayed empty and every batch step bailed immediately with "Please select a model". Queue now always matches what's visible in the dropdown.
+
+---
+
+## [v0.2.25-beta.10] — 2026-07-02
+
+### Changed
+- **Themed confirmation dialogs** — replaced all 19 native browser `confirm()` calls with a reusable async `showConfirm()` modal matching the Nord UI (dark bg, cyan title, red CONFIRM, ghost CANCEL). Eliminates OS-level chrome interruptions.
+
+---
+
+## [v0.2.25-beta.9] — 2026-07-01
+
+### Added
+- **neuro-agent v0.1.1** — lightweight HTTPS metrics agent (`/health`, `/metrics`) deployed to fleet nodes via SSH. Self-signed ECDSA P256 cert (TLS 1.3), Bearer token auth, cert fingerprint pinning. Config stored in `~/.config/neuro-agent/`; managed by systemd (Linux) or launchd (macOS).
+- **Fleet card agent version display** — nodes with a connected agent show their running `neuro-agent` version in the fleet card stats grid.
+- **Agent outdated indicator** — when a node's agent version differs from the version NEUROLLAMA expects (`/healthz` now returns `agent_version`), the version label turns amber with an up-arrow badge and the satellite dish button highlights with a tooltip showing the version delta.
+- **SSH credential storage per node** — SSH user, port, and key ID used during agent deploy are persisted on the server record. The satellite dish "Update agent" button pre-fills those credentials automatically so re-deploys require only a password.
+- **Satellite dish update button on fleet cards** — quick-action button on each online node that opens the agent deploy panel scrolled into view with node and SSH fields pre-populated.
+
+### Fixed
+- **Intel Arc GPU `integrated` flag** — discrete Arc/DG1/DG2 cards were incorrectly marked as integrated when VRAM was undetectable (e.g. ReBAR disabled). Fixed with `isIntelDiscreteGPU()` name-based check.
+- **Intel Arc A380 VRAM detection** — cards using the `i915` driver (no sysfs `mem_info_vram_total`, no xe/xpu-smi support) now fall back to a PCI device ID lookup table. `0x56a5` (Arc A380) resolves to 6 GB.
+- **`intel_gpu_top` compatibility** — older installed versions don't support `-n 1`. Switched to `exec.CommandContext` with a 2.5 s timeout; last valid JSON object is extracted from the streamed output by scanning backwards.
+- **Satellite dish button workspace navigation** — button was navigating to the System workspace instead of Fleet. Fixed to use `switchWorkspace('fleet')` with double `requestAnimationFrame` to ensure the DOM is laid out before scrolling.
+
+---
+
+## [v0.2.25-beta.8] — 2026-07-01
+
+### Added
+- **neuro-agent v0.1.0** — new sub-project (`neuro-agent/`) providing a standalone HTTPS metrics agent for fleet nodes. Exposes CPU, memory, disk, GPU (NVIDIA via `nvidia-smi`, AMD via ROCm sysfs, Intel via `intel_gpu_top` + sysfs + lspci BAR), Ollama version, loaded models, and OS/arch. Single binary, zero dependencies.
+- **Fleet node agent integration** — NEUROLLAMA polls each node's `neuro-agent` on its configured port, merging hardware telemetry into fleet card display (CPU/GPU stats, VRAM bars, hostname, OS/arch).
+- **SSH agent deploy** — Fleet workspace "Deploy Agent" panel SSHes into a node, uploads the compiled `neuro-agent` binary, installs it as a systemd service (Linux) or launchd agent (macOS), and reads back the API key + TLS fingerprint automatically.
+- **Node detail modal** — clicking a fleet card opens a modal with full hardware details including per-GPU VRAM breakdown.
+
+---
+
+## [v0.2.25-beta.7] — 2026-07-01
+
+### Added
+- **Progressive Disclosure UI for Model Builder** — Restructured the Model Builder layout to display core parameters (Name, Base model, System directive, Temperature) on a clean, simple form by default, while grouping expert settings (Context size, Custom stops, LoRA adapters, templates, merges) inside a collapsible Advanced details panel.
+- **VRAM Telemetry on Fleet Cards** — Calculates active node VRAM footprint using loaded model sizes from `/api/ps` scaled against manually configured GPU capacity, rendering a real-time progress bar indicator.
+- **Unload model from VRAM** — Added a quick-action button next to loaded models on Fleet cards that sends an unload command (`POST /api/nodes/:id/unload`) to eject the model from remote GPU memory.
+- **Active Model telemetry endpoint integration** — Expanded `NodeOverviewEntry` with active model telemetry list (`ActiveModels`) and configured memory metrics (`VramGB`).
+
+### Fixed
+- **DaisyUI v5 Component Cleanup** — Removed the deprecated `-bordered` input variant from dynamic adapter inputs in the Model Builder to align with v5 styling guidelines.
+
+---
+
+## [v0.2.25-beta.6] — 2026-06-19
+
+### Added
+- **Running models on fleet cards** — each node card in the Fleet grid now shows which models are currently loaded in VRAM. Model names are polled via `/api/ps` every 15 s and rendered as small badges (`:latest` suffix stripped). The running cache is also cleared on manual node refresh so the badge updates immediately.
+
+### Fixed
+- **Leaderboards re-render on server switch** — `selectServer()` now calls all leaderboard render functions when the node filter is active, so switching the active node immediately narrows the benchmark results without requiring a manual refresh.
+- **Linux service restore: auto-repair missing `[Unit]` header** — the restore command now checks for a `[Unit]` section and prepends one if absent, fixing a subtle systemd issue where hand-crafted service files without the header caused `Description=` and `After=` to be silently ignored.
+- **macOS nohup fallback when launchctl fails over SSH** — after `launchctl load`, the restart phase checks whether `ollama` actually started; if not (expected over SSH — no GUI/WindowServer session), it falls back to `nohup` with the full env var set and emits a warning. The plist is still correctly written for automatic activation on next GUI login.
+
+---
+
+## [v0.2.25-beta.5] — 2026-06-13
+
+### Fixed
+- **macOS update: probe `com.ollama.serve.plist`** — added as a third candidate plist filename alongside `com.ollama.plist` and `com.ollama.ollama.plist`; all three are used by different Ollama install methods.
+
+---
+
+## [v0.2.25-beta.4] — 2026-06-13
+
+### Fixed
+- **Benchmark SSE connection drop on thinking models** — `runBenchmarkForPrompt` had a `logFunc` parameter it never used during the token scan loop. For thinking models (e.g. `qwen3.5`, `qwq`) that generate silently for minutes before producing a response, the SSE stream wrote nothing to the browser, causing EventSource to drop the connection with a generic empty-data error ("Failed to complete benchmark runs."). Now emits a progress heartbeat every 5 s (token count + elapsed time) to keep the connection alive.
+
+---
+
+## [v0.2.25-beta.3] — 2026-06-13
+
+### Added
+- **Node filter toggle on all benchmark leaderboards** — a `Node` pill button (default ON) limits results to the currently selected node across all five leaderboard/history views: standard benchmark leaderboard, code bench lang leaderboard, code bench run history, hallucination leaderboard, and hallucination run history. Toggle persisted to preferences. Clicking the button on any leaderboard syncs all three toggle buttons simultaneously.
+
+---
+
+## [v0.2.25-beta.2] — 2026-06-13
+
+### Fixed
+- **macOS Ollama update: plist rewritten on every update** — the Ollama GUI wrapper (`Contents/MacOS/Ollama`) does not support the `serve` subcommand; the bundled CLI at `Contents/Resources/ollama` does. The plist is now rewritten via `PlistBuddy` after each update to point to the correct binary, which was silently preventing Ollama from starting via launchd after an update.
+- **macOS Ollama update: env vars preserved across updates** — OLLAMA_* vars (e.g. `OLLAMA_NUM_PARALLEL`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_FLASH_ATTENTION`) are snapshotted from the running process before it is stopped and restored into the plist (and `nohup` fallback) after the new app is installed. `OLLAMA_HOST=0.0.0.0` is always enforced so remote nodes remain reachable.
+
+---
+
+## [v0.2.25-beta.1] — 2026-06-13
+
+### Changed
+- **Ollama Remote Update moved to Fleet** — SSH into a node and upgrade Ollama now lives below the node grid in Fleet, where node management belongs. Settings no longer has it.
+- **SSH Key Store moved to Fleet** — keys are used exclusively for node SSH auth; they now live next to the Update Ollama form that consumes them. Fleet has three panels: node grid, Update Ollama, SSH Key Store.
+- **Settings simplified** — now contains only the Model Update Scheduler; cleaned up from 12-column grid to flat flex layout.
+
+### Fixed
+- HOME dashboard Recent Activity and Top Models now populate on first load without requiring a prior Inventory or Activity tab visit (`seedActivityFromDB()` seeds the last 20 benchmark runs on startup; lazy `fetchModelBenchSummary()` fires when switching to HOME).
+
+---
+
+## [v0.2.25-beta.0] — 2026-06-13
+
+_(superseded by beta.1)_
+
+---
+
 ## [v0.2.24] — 2026-06-13
 
 ### Added

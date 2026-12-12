@@ -1,5 +1,6 @@
 // State Management
 let servers = [];
+let expectedAgentVersion = null;
 let models = [];
 let modelCtxLengths   = {}; // model_name → trained context length (int)
 let modelCapabilities = {}; // model_name → string[] from /api/show e.g. ["completion","tools","vision","thinking"]
@@ -638,6 +639,7 @@ async function init() {
   // Non-blocking: fire and forget — page renders immediately, server cards and
   // status dots fill in once the (now-instant) cache read completes.
   fetchServers();
+  fetch('/healthz').then(r => r.json()).then(d => { if (d.agent_version) expectedAgentVersion = d.agent_version; }).catch(() => {});
   // Initialize catalog view (does not need server data)
   renderCatalog();
   // Restore failure badge from localStorage on load
@@ -1027,6 +1029,7 @@ function switchWorkspace(workspace) {
     fetchRAGCollections();
   } else if (workspace === 'fleet') {
     fetchFleetOverview();
+    fetchSSHKeys();
   }
 }
 
@@ -1065,7 +1068,6 @@ function switchSystemSubtab(subtab) {
   } else if (subtab === 'settings') {
     fetchSchedulerSettings();
     fetchSchedulerLogs();
-    fetchSSHKeys();
   } else if (subtab === 'diagnostics') {
     runDiagnostics();
     renderStreamFailureLog();
@@ -1314,8 +1316,8 @@ async function clearPreferences() {
   }
 }
 
-function wipeAllLocalStorage() {
-  if (!confirm('Clear ALL NEUROLLAMA local data from this browser? This cannot be undone.')) return;
+async function wipeAllLocalStorage() {
+  if (!await showConfirm('Clear ALL NEUROLLAMA local data from this browser? This cannot be undone.', 'Wipe Local Data')) return;
   // Clear DB-backed preferences
   fetch('/api/preferences', { method: 'DELETE' }).catch(() => {});
   prefs = {};
@@ -1328,7 +1330,7 @@ function wipeAllLocalStorage() {
 }
 
 async function clearAllChats() {
-  if (!confirm('Delete ALL chat history? This cannot be undone.')) return;
+  if (!await showConfirm('Delete ALL chat history? This cannot be undone.', 'Delete All Chats')) return;
   try {
     const res = await fetch('/api/chats', { method: 'DELETE' });
     if (!res.ok) throw new Error((await res.json()).error || res.statusText);
@@ -1341,7 +1343,7 @@ async function clearAllChats() {
 }
 
 async function clearAllBenchmarks() {
-  if (!confirm('Delete ALL benchmark results? This cannot be undone.')) return;
+  if (!await showConfirm('Delete ALL benchmark results? This cannot be undone.', 'Delete All Benchmarks')) return;
   try {
     const res = await fetch('/api/benchmarks', { method: 'DELETE' });
     if (!res.ok) throw new Error((await res.json()).error || res.statusText);
@@ -1367,7 +1369,7 @@ async function uploadRestore() {
     return;
   }
   const file = input.files[0];
-  if (!confirm(`Restore from "${file.name}"?\n\nThe application must be restarted to apply the restore. Current data will be replaced.`)) return;
+  if (!await showConfirm(`Restore from "${file.name}"?\n\nThe application must be restarted to apply the restore. Current data will be replaced.`)) return;
 
   const formData = new FormData();
   formData.append('file', file);
@@ -1807,6 +1809,33 @@ function populateModelDropdowns() {
 }
 
 // --- TOAST SYSTEM ---
+function showConfirm(message, title = 'Confirm') {
+  return new Promise(resolve => {
+    const modal  = document.getElementById('confirm-modal');
+    const titleEl = document.getElementById('confirm-modal-title');
+    const msgEl  = document.getElementById('confirm-modal-message');
+    const okBtn  = document.getElementById('confirm-modal-ok');
+    const cancelBtn = document.getElementById('confirm-modal-cancel');
+    if (!modal) { resolve(window.confirm(message)); return; }
+    titleEl.textContent = title;
+    msgEl.textContent   = message;
+    const done = (result) => {
+      modal.close();
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      modal.removeEventListener('close', onClose);
+      resolve(result);
+    };
+    const onOk     = () => done(true);
+    const onCancel = () => done(false);
+    const onClose  = () => done(false);
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    modal.addEventListener('close', onClose, { once: true });
+    modal.showModal();
+  });
+}
+
 function showToast(message, type = 'info') {
   const container = document.getElementById('toast-container');
   const toast = document.createElement('div');
@@ -2085,6 +2114,7 @@ async function fetchServers() {
     servers.forEach(s => { serverLastSeen[s.id] = now; });
     renderServers();
     populateOllamaUpdateNodeSelect();
+    populateAgentDeployNodeSelect();
 
     const active = servers.find(s => s.isActive);
     updateActiveServerUI(active);
@@ -2406,6 +2436,15 @@ async function selectServer(id) {
       renderModelsEmpty('Selected node is offline');
       populateModelDropdowns();
     }
+
+    // Re-render node-filtered leaderboards so they reflect the new active node.
+    if (lbNodeFilter) {
+      fetchBenchmarks();
+      renderLangLeaderboard();
+      renderCodeBenchResults();
+      renderHallucLeaderboard();
+      renderHallucinationHistory();
+    }
   } catch (error) {
     showToast(error.message, 'error');
   }
@@ -2498,7 +2537,7 @@ async function deleteServer(id) {
   const srv = servers.find(s => s.id === id);
   if (!srv) return;
   
-  if (!confirm(`Are you sure you want to remove node '${srv.name}'?`)) return;
+  if (!await showConfirm(`Are you sure you want to remove node '${srv.name}'?`)) return;
 
   try {
     const response = await fetch(`/api/servers/${id}`, { method: 'DELETE' });
@@ -2535,17 +2574,21 @@ async function deleteServer(id) {
 
 // Modals control
 function getServerFormPayload(prefix) {
-  const vramRaw = document.getElementById(`${prefix}-server-vram`)?.value;
+  const vramRaw      = document.getElementById(`${prefix}-server-vram`)?.value;
+  const agentPortRaw = document.getElementById(`${prefix}-server-agent-port`)?.value;
   return {
-    name: document.getElementById(`${prefix}-server-name`).value.trim(),
-    url: document.getElementById(`${prefix}-server-url`).value.trim(),
-    vramGb: vramRaw ? parseFloat(vramRaw) : 0,
-    authType: document.getElementById(`${prefix}-server-auth-type`).value,
-    authToken: document.getElementById(`${prefix}-server-auth-token`).value,
-    authUsername: document.getElementById(`${prefix}-server-auth-username`).value,
-    authPassword: document.getElementById(`${prefix}-server-auth-password`).value,
-    authHeaderName: document.getElementById(`${prefix}-server-auth-header-name`).value,
-    authHeaderVal: document.getElementById(`${prefix}-server-auth-header-val`).value
+    name:             document.getElementById(`${prefix}-server-name`).value.trim(),
+    url:              document.getElementById(`${prefix}-server-url`).value.trim(),
+    vramGb:           vramRaw ? parseFloat(vramRaw) : 0,
+    authType:         document.getElementById(`${prefix}-server-auth-type`).value,
+    authToken:        document.getElementById(`${prefix}-server-auth-token`).value,
+    authUsername:     document.getElementById(`${prefix}-server-auth-username`).value,
+    authPassword:     document.getElementById(`${prefix}-server-auth-password`).value,
+    authHeaderName:   document.getElementById(`${prefix}-server-auth-header-name`).value,
+    authHeaderVal:    document.getElementById(`${prefix}-server-auth-header-val`).value,
+    agentPort:        agentPortRaw ? parseInt(agentPortRaw, 10) : 0,
+    agentKey:         document.getElementById(`${prefix}-server-agent-key`)?.value || '',
+    agentFingerprint: document.getElementById(`${prefix}-server-agent-fingerprint`)?.value || '',
   };
 }
 
@@ -2574,6 +2617,28 @@ async function testNodeConnection(prefix) {
     showToast(`Node online in ${data.latency || 0}ms${version}`, 'success');
   } catch (error) {
     showToast(`Node test failed: ${error.message}`, 'error');
+  }
+}
+
+async function testAgentConnection(prefix) {
+  const id = prefix === 'edit' ? document.getElementById('edit-server-id').value : '';
+  if (!id) {
+    showToast('Save the node first, then test the agent', 'warning');
+    return;
+  }
+  const keyEl = document.getElementById(`${prefix}-server-agent-key`);
+  if (keyEl && keyEl.value) {
+    showToast('Save changes first so the agent key is stored, then test', 'warning');
+    return;
+  }
+  try {
+    showToast('Testing neuro-agent connection...', 'info');
+    const resp = await fetch(`/api/nodes/${encodeURIComponent(id)}/agent-test`, { method: 'POST' });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Agent test failed');
+    showToast(`Agent OK — ${data.hostname} (${data.os}/${data.arch}) v${data.agent_version}`, 'success');
+  } catch (e) {
+    showToast(`Agent test failed: ${e.message}`, 'error');
   }
 }
 
@@ -2627,7 +2692,18 @@ function openEditServerModal(id) {
   
   const headerValEl = document.getElementById('edit-server-auth-header-val');
   if (headerValEl) headerValEl.value = '';
-  
+
+  const agentPortEl = document.getElementById('edit-server-agent-port');
+  if (agentPortEl) agentPortEl.value = srv.agentPort > 0 ? srv.agentPort : '';
+  const agentKeyEl = document.getElementById('edit-server-agent-key');
+  if (agentKeyEl) agentKeyEl.value = '';
+  const agentFpEl = document.getElementById('edit-server-agent-fingerprint');
+  if (agentFpEl) agentFpEl.value = srv.agentFingerprint || '';
+
+  // Auto-open agent accordion if the node already has an agent configured
+  const agentDetails = document.getElementById('edit-agent-details');
+  if (agentDetails) agentDetails.open = !!(srv.agentKey || srv.agentFingerprint);
+
   toggleAuthFields('edit');
   document.getElementById('edit-server-modal').showModal();
 }
@@ -3584,7 +3660,7 @@ async function cloneModelPrompt(source) {
 
 // Single delete
 async function deleteSingleModel(name) {
-  if (!confirm(`Are you sure you want to delete model '${name}'?`)) return;
+  if (!await showConfirm(`Are you sure you want to delete model '${name}'?`)) return;
 
   try {
     const response = await fetch('/api/models/delete', {
@@ -3619,7 +3695,7 @@ async function handleBatchDelete() {
   const namesToDelete = Array.from(selectedModels);
   if (namesToDelete.length === 0) return;
 
-  if (!confirm(`Are you sure you want to delete the ${namesToDelete.length} selected models?`)) return;
+  if (!await showConfirm(`Are you sure you want to delete the ${namesToDelete.length} selected models?`)) return;
 
   try {
     showToast(`Starting batch delete of ${namesToDelete.length} models...`, 'info');
@@ -4775,7 +4851,7 @@ function addAdapterField() {
   
   const input = document.createElement('input');
   input.type = 'text';
-  input.className = 'input input-xs input-bordered bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] w-full focus:outline-none builder-adapter-input';
+  input.className = 'input input-xs border border-[#4c566a] bg-[#2e3440]/60 font-mono text-[10px] w-full focus:outline-none builder-adapter-input';
   input.placeholder = 'e.g. /path/to/adapter-or-name';
   input.oninput = generateModelfilePreview;
 
@@ -5166,7 +5242,7 @@ async function footerUnloadModel() {
   const msg = names.length === 1
     ? `Evict "${names[0]}" from VRAM?`
     : `Evict all ${names.length} loaded models from VRAM?`;
-  if (!confirm(msg)) return;
+  if (!await showConfirm(msg)) return;
   for (const name of names) {
     await unloadModel(name);
   }
@@ -5646,7 +5722,7 @@ async function switchChatSession(id) {
 async function deleteChatSession(id, event) {
   if (event) event.stopPropagation();
 
-  if (!confirm('Are you sure you want to delete this chat session?')) return;
+  if (!await showConfirm('Are you sure you want to delete this chat session?')) return;
 
   try {
     const response = await fetch(`/api/chats/${id}`, { method: 'DELETE' });
@@ -5783,7 +5859,7 @@ async function deleteActivePreset() {
   const preset = presets.find(p => p.id == presetId);
   if (!preset) return;
 
-  if (!confirm(`Are you sure you want to delete preset '${preset.name}'?`)) return;
+  if (!await showConfirm(`Are you sure you want to delete preset '${preset.name}'?`)) return;
 
   try {
     const response = await fetch(`/api/presets/${presetId}`, { method: 'DELETE' });
@@ -6527,7 +6603,7 @@ Instructions:
 3. Output the polished text followed by a brief summary of changes.`
 };
 
-function applyPromptTemplate() {
+async function applyPromptTemplate() {
   const select = document.getElementById('chat-template-select');
   if (!select) return;
   const val = select.value;
@@ -6541,7 +6617,7 @@ function applyPromptTemplate() {
 
   const currentVal = textarea.value.trim();
   if (currentVal.length > 0) {
-    if (confirm("Would you like to overwrite the current input? (Click Cancel to append instead)")) {
+    if (await showConfirm("Would you like to overwrite the current input? (Click Cancel to append instead)", "Apply Template")) {
       textarea.value = templateText;
     } else {
       textarea.value = currentVal + "\n\n" + templateText;
@@ -7264,8 +7340,137 @@ function renderFleetGrid(nodes) {
     const seenAgo   = serverLastSeen[node.id] ? timeAgoShort(serverLastSeen[node.id]) : (node.cache_updated_at ? timeAgoShort(node.cache_updated_at * 1000) : '—');
     const isActive  = servers.find(s => s.id === node.id)?.isActive;
 
+    let vramSection = "";
+    let activeModelsList = "";
+    if (isOnline) {
+      const agent = node.agent_metrics;
+
+      // ── CPU + RAM bars from neuro-agent ───────────────────────────────────
+      let agentSection = '';
+      if (agent) {
+        const cpuPct = Math.min(100, agent.cpu.usage_percent || 0);
+        const cpuColor = cpuPct > 85 ? '#bf616a' : cpuPct > 60 ? '#ebcb8b' : '#a3be8c';
+        const ramUsedGB  = agent.memory.used_bytes / (1024 ** 3);
+        const ramTotalGB = agent.memory.total_bytes / (1024 ** 3);
+        const ramPct     = ramTotalGB > 0 ? Math.min(100, (ramUsedGB / ramTotalGB) * 100) : 0;
+        const ramColor   = ramPct > 85 ? '#bf616a' : ramPct > 60 ? '#ebcb8b' : '#a3be8c';
+        agentSection = `
+          <div class="flex flex-col gap-1.5 text-[9px] font-mono mt-1 border-t border-[#4c566a]/20 pt-2">
+            <div class="flex flex-col gap-0.5">
+              <div class="flex justify-between text-[#4c566a]">
+                <span>CPU <span class="text-[#4c566a]/70">${escapeHTML(agent.cpu.model.replace(/\(.*?\)/g,'').trim())}</span></span>
+                <span style="color:${cpuColor}">${cpuPct.toFixed(0)}%</span>
+              </div>
+              <div class="w-full bg-[#3b4252] rounded-full h-1 overflow-hidden">
+                <div class="h-1 rounded-full transition-all" style="width:${cpuPct}%;background:${cpuColor}"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <div class="flex justify-between text-[#4c566a]">
+                <span>RAM</span>
+                <span style="color:${ramColor}">${ramUsedGB.toFixed(1)} / ${ramTotalGB.toFixed(1)} GB</span>
+              </div>
+              <div class="w-full bg-[#3b4252] rounded-full h-1 overflow-hidden">
+                <div class="h-1 rounded-full transition-all" style="width:${ramPct}%;background:${ramColor}"></div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      // ── VRAM bar: prefer agent discrete GPU data, fall back to Ollama /api/ps ─
+      // Include discrete GPUs even if VRAM is unknown (0) — better to show the
+      // card name than silently hide it (VFIO passthrough hosts can't read BAR).
+      const agentGPUs = agent ? (agent.gpus || []).filter(g => !g.integrated) : [];
+      let ollamaVRAMBytes = 0;
+      if (node.active_models && node.active_models.length) {
+        ollamaVRAMBytes = node.active_models.reduce((acc, m) => acc + (m.size_vram || 0), 0);
+      }
+
+      if (agentGPUs.length > 0) {
+        // Real per-GPU VRAM from neuro-agent
+        vramSection = agentSection + agentGPUs.map(gpu => {
+          const hasVRAM = gpu.vram_total_bytes > 0;
+          const usedGB  = gpu.vram_used_bytes / (1024 ** 3);
+          const totalGB = gpu.vram_total_bytes / (1024 ** 3);
+          const pct     = hasVRAM ? Math.min(100, (usedGB / totalGB) * 100) : 0;
+          const color   = pct > 85 ? '#bf616a' : pct > 60 ? '#ebcb8b' : '#88c0d0';
+          const label   = hasVRAM
+            ? `${usedGB.toFixed(1)} / ${totalGB.toFixed(1)} GB (${pct.toFixed(0)}%)`
+            : `<span class="text-[#4c566a]">N/A</span>`;
+          return `
+            <div class="flex flex-col gap-0.5 text-[9px] font-mono mt-1">
+              <div class="flex justify-between text-[#4c566a]">
+                <span>VRAM <span class="text-[#4c566a]/70">${escapeHTML(gpu.name.replace(/\(.*?\)/g,'').trim())}</span></span>
+                <span style="color:${hasVRAM ? color : 'inherit'}">${label}</span>
+              </div>
+              ${hasVRAM ? `
+              <div class="w-full bg-[#3b4252] rounded-full h-1 overflow-hidden">
+                <div class="h-1 rounded-full transition-all" style="width:${pct}%;background:${color}"></div>
+              </div>` : ''}
+            </div>`;
+        }).join('');
+      } else {
+        // Fallback: Ollama /api/ps loaded bytes + optional manual VramGB
+        vramSection = agentSection;
+        const totalVRAMGB = ollamaVRAMBytes / (1024 ** 3);
+        if (node.vram_gb > 0) {
+          const pct = Math.min(100, (totalVRAMGB / node.vram_gb) * 100);
+          const color = pct > 85 ? '#bf616a' : pct > 60 ? '#ebcb8b' : '#88c0d0';
+          vramSection += `
+            <div class="flex flex-col gap-0.5 text-[9px] font-mono mt-1">
+              <div class="flex justify-between text-[#4c566a]">
+                <span>VRAM</span>
+                <span style="color:${color}">${totalVRAMGB.toFixed(1)} / ${node.vram_gb.toFixed(0)} GB (${pct.toFixed(0)}%)</span>
+              </div>
+              <div class="w-full bg-[#3b4252] rounded-full h-1 overflow-hidden">
+                <div class="h-1 rounded-full transition-all" style="width:${pct}%;background:${color}"></div>
+              </div>
+            </div>`;
+        } else if (totalVRAMGB > 0) {
+          vramSection += `
+            <div class="flex justify-between text-[9px] font-mono mt-1 text-[#4c566a]">
+              <span>VRAM</span><span class="text-[#d8dee9]">${totalVRAMGB.toFixed(1)} GB loaded</span>
+            </div>`;
+        }
+      }
+
+      // Active Models Detailed list with Unload action
+      if (node.active_models && node.active_models.length) {
+        activeModelsList = `
+          <div class="flex flex-col gap-1.5 border-t border-[#4c566a]/20 pt-2 mt-1">
+            <p class="text-[8px] font-tech text-[#88c0d0] uppercase tracking-wider font-bold">Loaded Models</p>
+            <div class="space-y-1">
+              ${node.active_models.map(m => {
+                const modelVramGB = (m.size_vram || 0) / (1024 * 1024 * 1024);
+                const modelShortName = m.name.replace(/:latest$/, '');
+                return `
+                  <div class="flex items-center justify-between bg-[#2e3440]/40 rounded px-1.5 py-1 text-[9px] font-mono border border-[#4c566a]/20">
+                    <span class="text-[#d8dee9] truncate w-24" title="${escapeHTML(m.name)}">${escapeHTML(modelShortName)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="text-[#4c566a]">${modelVramGB.toFixed(1)} GB</span>
+                      <button onclick="unloadNodeModel('${escapeHTML(node.id)}', '${escapeHTML(m.name)}')" 
+                              class="btn btn-ghost btn-xs text-[#bf616a] hover:bg-[#bf616a]/20 p-0 h-4 min-h-0 w-4 rounded flex items-center justify-center" 
+                              title="Unload Model">
+                        <i class="fa-solid fa-power-off text-[8px]"></i>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        activeModelsList = `
+          <div class="flex flex-col gap-1 border-t border-[#4c566a]/20 pt-2 mt-1 text-[9px] font-mono italic text-[#4c566a] text-center">
+            No models loaded in VRAM
+          </div>
+        `;
+      }
+    }
+
     return `
-      <div class="tech-panel rounded-xl p-3 border ${border} flex flex-col gap-2 transition-all group relative">
+      <div class="tech-panel rounded-xl p-3 border ${border} flex flex-col gap-2 transition-all group relative min-h-[190px]">
         <!-- Status + name row -->
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
@@ -7292,17 +7497,38 @@ function renderFleetGrid(nodes) {
           <div class="text-[#4c566a]">Models</div>
           <div class="text-[#d8dee9]">${escapeHTML(String(node.model_count ?? '—'))}</div>
 
+          ${node.agent_metrics ? (() => {
+            const av = node.agent_metrics.agent_version || '';
+            const outdated = expectedAgentVersion && av && av !== expectedAgentVersion;
+            const vColor = outdated ? 'text-[#ebcb8b]' : 'text-[#88c0d0]';
+            const badge = outdated ? ` <span class="text-[#ebcb8b] text-[8px]" title="Expected ${escapeHTML(expectedAgentVersion)}">▲</span>` : '';
+            return `<div class="text-[#4c566a]">Agent</div>
+          <div class="${vColor} truncate font-mono">${escapeHTML(av || '—')}${badge}</div>`;
+          })() : ''}
+
           <div class="text-[#4c566a]">Updated</div>
           <div class="text-[#4c566a]">${escapeHTML(seenAgo)}</div>
         </div>
 
+        ${vramSection}
+        ${activeModelsList}
+
         <!-- Action row -->
-        <div class="flex items-center gap-1 pt-1 border-t border-[#4c566a]/20">
+        <div class="flex items-center gap-1 pt-1 border-t border-[#4c566a]/20 mt-auto">
           ${!isActive ? `
             <button onclick="selectServer('${escapeHTML(node.id)}')" class="btn btn-xs btn-outline btn-info flex-1 font-tech text-[9px] h-6 min-h-0">
               SET ACTIVE
             </button>` : `
-            <span class="flex-1 text-[9px] font-mono text-[#88c0d0] text-center">Active node</span>`}
+            <span class="flex-1 text-[9px] font-mono text-[#88c0d0] text-center py-1">Active node</span>`}
+          ${isOnline ? (() => {
+            const av = node.agent_metrics?.agent_version;
+            const agentOutdated = expectedAgentVersion && av && av !== expectedAgentVersion;
+            const btnColor = agentOutdated ? 'text-[#ebcb8b] hover:text-[#d08770]' : 'text-[#4c566a] hover:text-[#ebcb8b]';
+            const tipText = agentOutdated ? `Update agent (${av} → ${expectedAgentVersion})` : (node.agent_metrics ? 'Update agent' : 'Deploy agent');
+            return `<button onclick="openAgentDeployForNode('${escapeHTML(node.id)}')" class="btn btn-xs btn-ghost ${btnColor} p-1 h-6 min-h-0" title="${escapeHTML(tipText)}">
+            <i class="fa-solid fa-satellite-dish text-[9px]"></i>
+          </button>`;
+          })() : ''}
           <button onclick="refreshNode('${escapeHTML(node.id)}')" class="btn btn-xs btn-ghost text-[#4c566a] hover:text-[#88c0d0] p-1 h-6 min-h-0" title="Refresh">
             <i class="fa-solid fa-rotate text-[9px]"></i>
           </button>
@@ -7310,6 +7536,62 @@ function renderFleetGrid(nodes) {
       </div>
     `;
   }).join('');
+}
+
+function openAgentDeployForNode(nodeId) {
+  switchWorkspace('fleet');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const sel = document.getElementById('agent-deploy-node');
+    if (sel) sel.value = nodeId;
+
+    // Pre-fill SSH fields from stored deploy info (saved on last deploy)
+    const srv = servers.find(s => s.id === nodeId);
+    if (srv) {
+      const userEl = document.getElementById('agent-deploy-ssh-user');
+      if (userEl && srv.agentSSHUser) userEl.value = srv.agentSSHUser;
+
+      const portEl = document.getElementById('agent-deploy-ssh-port');
+      if (portEl && srv.agentSSHPort) portEl.value = srv.agentSSHPort;
+
+      if (srv.agentSSHKeyID) {
+        // Switch to key auth and select the stored key
+        toggleAgentDeployAuth('key');
+        document.querySelectorAll('input[name="agent-deploy-auth"]').forEach(r => {
+          r.checked = r.value === 'key';
+        });
+        const keyEl = document.getElementById('agent-deploy-key-id');
+        if (keyEl) { keyEl.value = srv.agentSSHKeyID; onAgentDeployKeyChange(); }
+      }
+    }
+
+    const btn = document.getElementById('agent-deploy-btn');
+    if (btn) btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+}
+
+async function unloadNodeModel(nodeId, modelName) {
+  if (!await showConfirm(`Are you sure you want to unload "${modelName}" from VRAM on this node?`)) {
+    return;
+  }
+  
+  try {
+    const resp = await fetch(`/api/nodes/${encodeURIComponent(nodeId)}/unload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: modelName })
+    });
+    
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error || 'Failed to unload model');
+    }
+    
+    showToast(`Model "${modelName}" unload request sent`, 'success');
+    // Refresh fleet dashboard immediately
+    fetchFleetOverview();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
 }
 
 // ── Cross-node model search (Phase 4 — item 16) ───────────────────────────────
@@ -8053,6 +8335,221 @@ async function startOllamaUpdate() {
   }
 }
 
+// --- AGENT DEPLOY ---
+
+let _agentDeployCreds = null; // last successful deploy credentials
+
+function populateAgentDeployNodeSelect() {
+  const sel = document.getElementById('agent-deploy-node');
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">— select node —</option>';
+  servers.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.id;
+    opt.textContent = `${s.name} (${s.url})`;
+    sel.appendChild(opt);
+  });
+  if (prev) sel.value = prev;
+}
+
+function toggleAgentDeployAuth(mode) {
+  const passRow = document.getElementById('agent-deploy-pass-row');
+  if (!passRow) return;
+  passRow.classList.toggle('hidden', mode === 'key');
+}
+
+function populateAgentDeployKeySelect() {
+  const sel = document.getElementById('agent-deploy-key-id');
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">— use agent / ~/.ssh/ keys —</option>';
+  (sshKeys || []).forEach(k => {
+    const opt = document.createElement('option');
+    opt.value = k.id;
+    opt.textContent = `${k.label} (${k.username})`;
+    sel.appendChild(opt);
+  });
+  if (prev) sel.value = prev;
+}
+
+function onAgentDeployKeyChange() {
+  const sel = document.getElementById('agent-deploy-key-id');
+  const userInput = document.getElementById('agent-deploy-ssh-user');
+  if (!sel || !userInput) return;
+  const key = (sshKeys || []).find(k => k.id === sel.value);
+  if (key && !userInput.value) userInput.value = key.username;
+}
+
+function showPullBootstrapCmd() {
+  const host = window.location.host;
+  const protocol = window.location.protocol;
+  const cmd = `curl -sSL -k ${protocol}//${host}/api/fleet/bootstrap | bash`;
+  const input = document.getElementById('agent-pull-cmd');
+  if (input) input.value = cmd;
+  const inst = document.getElementById('agent-pull-instructions');
+  if (inst) inst.classList.remove('hidden');
+  const creds = document.getElementById('agent-deploy-creds');
+  if (creds) creds.classList.add('hidden');
+}
+
+function copyPullCmd() {
+  const input = document.getElementById('agent-pull-cmd');
+  if (!input) return;
+  input.select();
+  document.execCommand('copy');
+  showToast('Bootstrap command copied to clipboard!', 'success');
+}
+
+async function startAgentDeploy() {
+  const nodeId    = document.getElementById('agent-deploy-node')?.value;
+  const sshUser   = document.getElementById('agent-deploy-ssh-user')?.value?.trim();
+  const sshPort   = parseInt(document.getElementById('agent-deploy-ssh-port')?.value || '22', 10);
+  const sshPass   = document.getElementById('agent-deploy-ssh-pass')?.value || '';
+  const sudoPass  = document.getElementById('agent-deploy-sudo-pass')?.value || '';
+  const agentPort = parseInt(document.getElementById('agent-deploy-port')?.value || '11435', 10);
+  const useKey    = document.querySelector('input[name="agent-deploy-auth"]:checked')?.value === 'key';
+
+  if (!nodeId)  { showToast('Select a node first', 'warning'); return; }
+  if (!sshUser) { showToast('SSH user is required', 'warning'); return; }
+
+  const btn    = document.getElementById('agent-deploy-btn');
+  const status = document.getElementById('agent-deploy-status');
+  const output = document.getElementById('agent-deploy-output');
+  const creds  = document.getElementById('agent-deploy-creds');
+  const pullInst = document.getElementById('agent-pull-instructions');
+
+  if (btn) btn.disabled = true;
+  if (status) status.textContent = 'Connecting…';
+  if (creds) creds.classList.add('hidden');
+  if (pullInst) pullInst.classList.add('hidden');
+  _agentDeployCreds = null;
+  output.innerHTML = '';
+
+  const appendLine = (text, cls = '') => {
+    const div = document.createElement('div');
+    div.className = cls;
+    div.textContent = text;
+    output.appendChild(div);
+    output.scrollTop = output.scrollHeight;
+  };
+
+  try {
+    const resp = await fetch(`/api/nodes/${nodeId}/agent-deploy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ssh_user: sshUser, ssh_password: sshPass, sudo_password: sudoPass,
+        use_ssh_key: useKey, ssh_port: sshPort, agent_port: agentPort,
+        ssh_key_id: document.getElementById('agent-deploy-key-id')?.value || ''
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ error: resp.statusText }));
+      appendLine(`Error: ${err.error || resp.statusText}`, 'text-[#bf616a]');
+      if (status) status.textContent = 'Failed';
+      return;
+    }
+
+    const reader  = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+
+      let event = '';
+      for (const ln of lines) {
+        if (ln.startsWith('event:')) { event = ln.slice(6).trim(); continue; }
+        if (!ln.startsWith('data:')) continue;
+        const data = ln.slice(5).trim();
+        switch (event) {
+          case 'status':
+            appendLine('▶ ' + data, 'text-[#88c0d0]');
+            if (status) status.textContent = data.length > 40 ? data.slice(0, 40) + '…' : data;
+            break;
+          case 'output':
+            if (data) appendLine('  ' + data, 'text-[#d8dee9]/70');
+            break;
+          case 'error':
+            appendLine('✖ ' + data, 'text-[#bf616a] font-bold');
+            if (status) status.textContent = 'Failed';
+            break;
+          case 'agent-credentials': {
+            let c; try { c = JSON.parse(data); } catch { break; }
+            _agentDeployCreds = c;
+            document.getElementById('agent-deploy-creds-key').textContent  = c.api_key     || '';
+            document.getElementById('agent-deploy-creds-fp').textContent   = c.fingerprint || '';
+            document.getElementById('agent-deploy-creds-port').textContent = c.port        || '';
+            if (creds) {
+              creds.classList.remove('hidden');
+              creds.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            showToast('Agent credentials ready — click "Apply to Node Settings"', 'success');
+            break;
+          }
+          case 'done':
+            if (data === 'success') {
+              appendLine('✔ Agent deployed successfully!', 'text-[#a3be8c] font-bold');
+              if (status) status.textContent = 'Done ✔';
+              showToast('NEURO-AGENT deployed successfully', 'success');
+            } else {
+              if (status) status.textContent = 'Failed ✖';
+            }
+            break;
+        }
+        event = '';
+      }
+    }
+  } catch (e) {
+    appendLine(`Error: ${e.message}`, 'text-[#bf616a]');
+    if (status) status.textContent = 'Error';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function applyAgentCredentials() {
+  if (!_agentDeployCreds) return;
+  const { server_id, api_key, fingerprint, port, ssh_user, ssh_key_id, ssh_port } = _agentDeployCreds;
+  const srv = servers.find(s => s.id === server_id);
+  if (!srv) { showToast('Server not found', 'error'); return; }
+
+  // Build a minimal payload that only updates agent fields; all other
+  // fields carry the existing server values so nothing else changes.
+  const payload = {
+    name: srv.name, url: srv.url,
+    authType: srv.authType || 'none',
+    authToken: '', authUsername: srv.authUsername || '',
+    authPassword: '', authHeaderName: srv.authHeaderName || '',
+    authHeaderVal: '', vramGb: srv.vramGb || 0,
+    agentPort: port || 11435,
+    agentKey: api_key,
+    agentFingerprint: fingerprint,
+    agentSSHUser: ssh_user || '',
+    agentSSHKeyID: ssh_key_id || '',
+    agentSSHPort: ssh_port || 22,
+  };
+
+  try {
+    const resp = await fetch(`/api/servers/${server_id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) throw new Error((await resp.json().catch(()=>({}))).error || resp.statusText);
+    showToast(`Agent credentials saved to ${srv.name}`, 'success');
+    await fetchServers();
+  } catch (e) {
+    showToast(`Failed to save credentials: ${e.message}`, 'error');
+  }
+}
+
 // --- SSH KEY STORE ---
 
 let sshKeys = []; // cached list (metadata only)
@@ -8064,6 +8561,7 @@ async function fetchSSHKeys() {
     sshKeys = await res.json();
     renderSSHKeys();
     populateOllamaUpdateKeySelect();
+    populateAgentDeployKeySelect();
   } catch (e) {
     if (list) list.innerHTML = `<span class="text-[#bf616a]">Failed to load SSH keys: ${escapeHTML(e.message)}</span>`;
   }
@@ -8180,7 +8678,7 @@ async function submitAddSSHKey(e) {
 
 async function deleteSSHKey(id) {
   const key = (sshKeys || []).find(k => k.id === id);
-  if (!confirm(`Delete SSH key "${key?.label || id}"? This cannot be undone.`)) return;
+  if (!await showConfirm(`Delete SSH key "${key?.label || id}"? This cannot be undone.`)) return;
   try {
     const res = await fetch(`/api/ssh-keys/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error((await res.json()).error);
@@ -8318,6 +8816,8 @@ let lbParamMin = 0;
 let lbParamMax = 0;
 // Chart view toggle for the leaderboard
 let lbChartActive = false;
+// Node filter — true = show only the active node's results across all leaderboards (default ON)
+let lbNodeFilter = true;
 
 // Compute letter score from raw benchmark metrics (S/A/B/C/F)
 function autoScore(bType, tps, extra) {
@@ -8638,6 +9138,27 @@ function restoreLbFilterUI() {
     indicator.innerHTML = `<i class="fa-solid fa-sort-${lbSortDir === 'asc' ? 'up' : 'down'} text-[9px]"></i>`;
     indicator.className = 'text-[#88c0d0]';
   }
+  // Restore node filter state (default ON)
+  lbNodeFilter = getPref('neurollama-lb-node-filter', 'true') === 'true';
+  _syncLbNodeFilterBtns();
+}
+
+function _syncLbNodeFilterBtns() {
+  ['lb-node-filter-btn', 'code-node-filter-btn', 'halluc-node-filter-btn'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.classList.toggle('bench-type-btn-active', lbNodeFilter);
+  });
+}
+
+function toggleLbNodeFilter() {
+  lbNodeFilter = !lbNodeFilter;
+  setPref('neurollama-lb-node-filter', lbNodeFilter ? 'true' : 'false');
+  _syncLbNodeFilterBtns();
+  fetchBenchmarks();
+  renderLangLeaderboard();
+  renderCodeBenchResults();
+  renderHallucLeaderboard();
+  renderHallucinationHistory();
 }
 
 // Leaderboard sort state — persisted in DB preferences (restored in init after loadPreferences)
@@ -8857,7 +9378,7 @@ function startBatchBenchmark() {
     showToast('A benchmark is already running', 'warning');
     return;
   }
-  const queue = getCompatibleBenchmarkModels(); // ignores untested filter — run all
+  const queue = getCompatibleBenchmarkModels({ applyUntestedFilter: true });
   if (queue.length === 0) {
     showToast('No compatible models for this benchmark type', 'warning');
     return;
@@ -8959,9 +9480,15 @@ async function fetchBenchmarks() {
       ? allGroups.filter(g => g.display_score === currentScoreFilter)
       : allGroups;
 
+    // Client-side node filter — limit to active node when toggle is ON
+    const activeNode = activeServerLabel();
+    const nodeFiltered = (lbNodeFilter && activeNode)
+      ? scoreFiltered.filter(g => g.server_name === activeNode)
+      : scoreFiltered;
+
     // Client-side param size range filter
     const groupList = (lbParamMin || lbParamMax)
-      ? scoreFiltered.filter(g => {
+      ? nodeFiltered.filter(g => {
           const m = models.find(mo => mo.name === g.model_name);
           const sizeB = m ? parseParamB(m.details?.parameter_size) : null;
           if (sizeB === null) return true; // unknown size — include by default
@@ -8969,7 +9496,7 @@ async function fetchBenchmarks() {
           if (lbParamMax && sizeB > lbParamMax) return false;
           return true;
         })
-      : scoreFiltered;
+      : nodeFiltered;
 
     // ── Empty state ──────────────────────────────────────────────────────────
     if (groupList.length === 0) {
@@ -9435,7 +9962,7 @@ async function saveBenchmarkScore() {
 }
 
 async function deleteBenchmark(id) {
-  if (!confirm('Are you sure you want to delete this benchmark record?')) return;
+  if (!await showConfirm('Are you sure you want to delete this benchmark record?')) return;
   
   try {
     const response = await fetch(`/api/benchmarks/${id}`, {
@@ -10346,7 +10873,7 @@ async function loadOptimizerHistory() {
 }
 
 async function deleteOptimizerRun(id) {
-  if (!confirm('Are you sure you want to delete this optimizer run record?')) return;
+  if (!await showConfirm('Are you sure you want to delete this optimizer run record?')) return;
   
   try {
     const response = await fetch(`/api/optimizer/runs/${id}`, {
@@ -10416,7 +10943,7 @@ async function handleRAGUpload(file) {
   // Duplicate detection: warn if same filename already indexed
   const dupDoc = (await fetch('/api/rag/documents').then(r => r.json()).catch(() => [])).find(d => d.name === file.name);
   if (dupDoc) {
-    if (!confirm(`"${file.name}" is already indexed (${dupDoc.chunk_count} chunks, collection: ${dupDoc.collection || 'Default'}).\n\nProceed? This will create a second copy — to replace, delete the existing document first.`)) {
+    if (!await showConfirm(`"${file.name}" is already indexed (${dupDoc.chunk_count} chunks, collection: ${dupDoc.collection || 'Default'}).\n\nProceed? This will create a second copy — to replace, delete the existing document first.`)) {
       if (progressDiv) progressDiv.classList.add('hidden');
       return;
     }
@@ -10574,7 +11101,7 @@ async function loadRAGDocuments() {
 }
 
 async function deleteRAGDocument(id, name) {
-  if (!confirm(`Are you sure you want to delete and un-index document "${name}"? This cannot be undone.`)) {
+  if (!await showConfirm(`Are you sure you want to delete and un-index document "${name}"? This cannot be undone.`)) {
     return;
   }
   
@@ -11138,7 +11665,12 @@ function renderLangLeaderboard() {
   const top3   = {};
   const nodeSet = new Set();
 
-  codeBenchRuns.forEach(run => {
+  const activeLbl = activeServerLabel();
+  const langRuns = (lbNodeFilter && activeLbl)
+    ? codeBenchRuns.filter(r => r.server_name === activeLbl)
+    : codeBenchRuns;
+
+  langRuns.forEach(run => {
     const node = run.server_name || '(local)';
     nodeSet.add(node);
     let langs = [];
@@ -11258,7 +11790,11 @@ function renderHallucLeaderboard() {
   // Rank by highest context_k where at least one cell has status='recall'.
   // This is the true NIAH metric: "how deep can this model actually find the needle?"
   const byModel = new Map();
-  hallucinationRuns.forEach(r => {
+  const hallucActiveLbl = activeServerLabel();
+  const hallucFiltered = (lbNodeFilter && hallucActiveLbl)
+    ? hallucinationRuns.filter(r => r.server_name === hallucActiveLbl)
+    : hallucinationRuns;
+  hallucFiltered.forEach(r => {
     const key = `${r.model_name}|||${r.server_name || '(local)'}`;
     let cells = [];
     try { cells = JSON.parse(r.extra_json).cells || []; } catch {}
@@ -11308,6 +11844,10 @@ function renderCodeBenchResults() {
   let runs = codeBenchRuns;
   if (langFilter) {
     runs = runs.filter(r => r.languages && r.languages.split(',').includes(langFilter));
+  }
+  const activeNodeLbl = activeServerLabel();
+  if (lbNodeFilter && activeNodeLbl) {
+    runs = runs.filter(r => r.server_name === activeNodeLbl);
   }
 
   if (runs.length === 0) {
@@ -11467,7 +12007,7 @@ function showCodeBenchDetail(id) {
 }
 
 async function deleteCodeBenchRun(id) {
-  if (!confirm('Delete this code benchmark run?')) return;
+  if (!await showConfirm('Delete this code benchmark run?')) return;
   try {
     const res = await fetch(`/api/benchmarks/code/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error((await res.json()).error);
@@ -11672,8 +12212,12 @@ function renderHallucinationHistory() {
   }
 
   // Group by model_name + server_name, most recent first within each group
+  const hallucHistActiveLbl = activeServerLabel();
+  const hallucHistRuns = (lbNodeFilter && hallucHistActiveLbl)
+    ? hallucinationRuns.filter(r => r.server_name === hallucHistActiveLbl)
+    : hallucinationRuns;
   const groups = new Map();
-  hallucinationRuns.forEach(r => {
+  hallucHistRuns.forEach(r => {
     const key = `${r.model_name}|||${r.server_name || ''}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(r);
@@ -11777,7 +12321,7 @@ function showHallucinationDetail(id) {
 }
 
 async function deleteHallucinationRun(id) {
-  if (!confirm('Delete this hallucination run?')) return;
+  if (!await showConfirm('Delete this hallucination run?')) return;
   try {
     const res = await fetch(`/api/benchmarks/hallucination/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error((await res.json()).error);

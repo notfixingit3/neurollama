@@ -1094,6 +1094,13 @@
                 </div>
               </div>
 
+              <!-- System instruction -->
+              <div class="form-control">
+                <label class="label"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">System Directive (SYSTEM)</span></label>
+                <textarea id="builder-system-input" rows="4" placeholder="Instruction prompt defining custom model behavior..." oninput="generateModelfilePreview()"
+                          class="textarea textarea-sm bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full resize-none"></textarea>
+              </div>
+
               <!-- Temperature slider -->
               <div class="form-control">
                 <div class="flex justify-between items-center mb-1">
@@ -1104,87 +1111,90 @@
                        class="range range-xs range-info bg-[#4c566a]" />
               </div>
 
-              <!-- Context window limit -->
-              <div class="form-control">
-                <label class="label flex items-center gap-1">
-                  <span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Context Window Size</span>
-                  <span id="builder-ctx-warn" class="hidden text-[#ebcb8b] text-[9px] font-mono cursor-default" title="">⚠</span>
-                </label>
-                <select id="builder-ctx-select" onchange="generateModelfilePreview(); updateCtxWarning('builder-base-select','builder-ctx-select','builder-ctx-warn')" class="select select-sm bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full">
-                  <option value="2048" selected>2K — 2,048</option>
-                  <option value="4096">4K — 4,096</option>
-                  <option value="8192">8K — 8,192</option>
-                  <option value="16384">16K — 16,384</option>
-                  <option value="32768">32K — 32,768</option>
-                  <option value="65536">64K — 65,536</option>
-                  <option value="131072">128K — 131,072</option>
-                  <option value="200000">200K — 200,000</option>
-                  <option value="262144">256K — 262,144</option>
-                  <option value="524288">512K — 524,288</option>
-                  <option value="1000000">1M — 1,000,000</option>
-                  <option value="100000000">100M — 100,000,000</option>
-                </select>
-              </div>
-
-              <!-- Stop token inputs -->
-              <div class="form-control">
-                <label class="label"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Custom Stop Sequence</span></label>
-                <input type="text" id="builder-stop-input" placeholder='e.g. "<|im_end|>"' oninput="generateModelfilePreview()"
-                       class="input input-sm bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
-              </div>
-
-              <!-- LoRA Adapters dynamic list -->
-              <div class="form-control">
-                <label class="label pb-1 flex justify-between items-center">
-                  <span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">LoRA Adapters (ADAPTER)</span>
-                  <button type="button" onclick="addAdapterField()" class="btn btn-ghost text-[#88c0d0] hover:text-[#8fbcbb] p-0 h-auto min-h-0 font-mono text-[9px] uppercase">+ ADD ADAPTER</button>
-                </label>
-                <div id="builder-adapters-container" class="space-y-1.5">
-                  <!-- Dynamic adapter inputs injected here -->
-                </div>
-              </div>
-
-              <!-- Template directive -->
-              <div class="form-control">
-                <label class="label"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Prompt Template (TEMPLATE)</span></label>
-                <textarea id="builder-template-input" rows="2" placeholder='e.g. "{{ if .System }}<|im_start|>system\n{{ .System }}<|im_end|>\n{{ end }}..."' oninput="generateModelfilePreview()"
-                          class="textarea textarea-sm bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] focus:border-[#88c0d0] focus:outline-none w-full resize-none leading-normal"></textarea>
-              </div>
-
-              <!-- Merge Recipe Metadata -->
-              <div class="form-control border-t border-[#4c566a]/30 pt-3 mt-1">
-                <label class="label flex items-center gap-1.5 py-0 mb-1 cursor-pointer">
-                  <input type="checkbox" id="builder-merge-enable" onchange="toggleMergeInputs(); generateModelfilePreview()" class="checkbox checkbox-xs checkbox-info" />
-                  <span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Include Merge Recipe Metadata</span>
-                </label>
-                <div id="builder-merge-inputs" class="hidden space-y-2 mt-2 pl-3 border-l border-[#4c566a]/40">
-                  <div>
-                    <label class="label py-0.5"><span class="text-[9px] font-mono text-[#4c566a] uppercase">Merge Method</span></label>
-                    <select id="builder-merge-method" onchange="generateModelfilePreview()" class="select select-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] w-full focus:outline-none text-[#d8dee9]">
-                      <option value="SLERP">SLERP (Spherical Linear Interpolation)</option>
-                      <option value="Linear">Linear Interpolation (Average)</option>
-                      <option value="Passthrough">Passthrough / Frankenmerging</option>
+              <!-- Advanced options details/summary accordion -->
+              <details class="group mt-2 border-t border-[#4c566a]/30 pt-3">
+                <summary class="text-[10px] font-mono text-[#88c0d0] cursor-pointer hover:text-[#8fbcbb] list-none flex items-center gap-1.5 font-bold uppercase tracking-wider select-none">
+                  <i class="fa-solid fa-chevron-right text-[8px] group-open:rotate-90 transition-transform"></i>
+                  Advanced Settings (Context, Adapters, templates, Merges)
+                </summary>
+                
+                <div class="mt-4 flex flex-col gap-4">
+                  <!-- Context window limit -->
+                  <div class="form-control">
+                    <label class="label flex items-center gap-1 pt-0">
+                      <span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Context Window Size</span>
+                      <span id="builder-ctx-warn" class="hidden text-[#ebcb8b] text-[9px] font-mono cursor-default" title="">⚠</span>
+                    </label>
+                    <select id="builder-ctx-select" onchange="generateModelfilePreview(); updateCtxWarning('builder-base-select','builder-ctx-select','builder-ctx-warn')" class="select select-sm bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full">
+                      <option value="2048" selected>2K — 2,048</option>
+                      <option value="4096">4K — 4,096</option>
+                      <option value="8192">8K — 8,192</option>
+                      <option value="16384">16K — 16,384</option>
+                      <option value="32768">32K — 32,768</option>
+                      <option value="65536">64K — 65,536</option>
+                      <option value="131072">128K — 131,072</option>
+                      <option value="200000">200K — 200,000</option>
+                      <option value="262144">256K — 262,144</option>
+                      <option value="524288">512K — 524,288</option>
+                      <option value="1000000">1M — 1,000,000</option>
+                      <option value="100000000">100M — 100,000,000</option>
                     </select>
                   </div>
-                  <div>
-                    <label class="label py-0.5"><span class="text-[9px] font-mono text-[#4c566a] uppercase">Secondary Model</span></label>
-                    <input type="text" id="builder-merge-model" placeholder="e.g. llama3-base" oninput="generateModelfilePreview()"
-                           class="input input-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] w-full focus:outline-none" />
+
+                  <!-- Stop token inputs -->
+                  <div class="form-control">
+                    <label class="label"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Custom Stop Sequence</span></label>
+                    <input type="text" id="builder-stop-input" placeholder='e.g. "<|im_end|>"' oninput="generateModelfilePreview()"
+                           class="input input-sm bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
                   </div>
-                  <div>
-                    <label class="label py-0.5"><span class="text-[9px] font-mono text-[#4c566a] uppercase">Merge Ratios (Weights)</span></label>
-                    <input type="text" id="builder-merge-ratio" placeholder="e.g. 0.5, 0.3, 0.2" oninput="generateModelfilePreview()"
-                           class="input input-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] w-full focus:outline-none" />
+
+                  <!-- LoRA Adapters dynamic list -->
+                  <div class="form-control">
+                    <label class="label pb-1 flex justify-between items-center">
+                      <span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">LoRA Adapters (ADAPTER)</span>
+                      <button type="button" onclick="addAdapterField()" class="btn btn-ghost text-[#88c0d0] hover:text-[#8fbcbb] p-0 h-auto min-h-0 font-mono text-[9px] uppercase">+ ADD ADAPTER</button>
+                    </label>
+                    <div id="builder-adapters-container" class="space-y-1.5">
+                      <!-- Dynamic adapter inputs injected here -->
+                    </div>
+                  </div>
+
+                  <!-- Template directive -->
+                  <div class="form-control">
+                    <label class="label"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Prompt Template (TEMPLATE)</span></label>
+                    <textarea id="builder-template-input" rows="2" placeholder='e.g. "{{ if .System }}<|im_start|>system\n{{ .System }}<|im_end|>\n{{ end }}..."' oninput="generateModelfilePreview()"
+                              class="textarea textarea-sm bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] focus:border-[#88c0d0] focus:outline-none w-full resize-none leading-normal"></textarea>
+                  </div>
+
+                  <!-- Merge Recipe Metadata -->
+                  <div class="form-control border-t border-[#4c566a]/30 pt-3 mt-1">
+                    <label class="label flex items-center gap-1.5 py-0 mb-1 cursor-pointer">
+                      <input type="checkbox" id="builder-merge-enable" onchange="toggleMergeInputs(); generateModelfilePreview()" class="checkbox checkbox-xs checkbox-info" />
+                      <span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Include Merge Recipe Metadata</span>
+                    </label>
+                    <div id="builder-merge-inputs" class="hidden space-y-2 mt-2 pl-3 border-l border-[#4c566a]/40">
+                      <div>
+                        <label class="label py-0.5"><span class="text-[9px] font-mono text-[#4c566a] uppercase">Merge Method</span></label>
+                        <select id="builder-merge-method" onchange="generateModelfilePreview()" class="select select-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] w-full focus:outline-none text-[#d8dee9]">
+                          <option value="SLERP">SLERP (Spherical Linear Interpolation)</option>
+                          <option value="Linear">Linear Interpolation (Average)</option>
+                          <option value="Passthrough">Passthrough / Frankenmerging</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="label py-0.5"><span class="text-[9px] font-mono text-[#4c566a] uppercase">Secondary Model</span></label>
+                        <input type="text" id="builder-merge-model" placeholder="e.g. llama3-base" oninput="generateModelfilePreview()"
+                               class="input input-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] w-full focus:outline-none" />
+                      </div>
+                      <div>
+                        <label class="label py-0.5"><span class="text-[9px] font-mono text-[#4c566a] uppercase">Merge Ratios (Weights)</span></label>
+                        <input type="text" id="builder-merge-ratio" placeholder="e.g. 0.5, 0.3, 0.2" oninput="generateModelfilePreview()"
+                               class="input input-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] w-full focus:outline-none" />
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              <!-- System instruction -->
-              <div class="form-control">
-                <label class="label"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">System Directive</span></label>
-                <textarea id="builder-system-input" rows="4" placeholder="Instruction prompt defining custom model behavior..." oninput="generateModelfilePreview()"
-                          class="textarea textarea-sm bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full resize-none"></textarea>
-              </div>
+              </details>
             </div>
           </div>
 
@@ -1930,6 +1940,10 @@
                       <button class="bench-type-btn" id="lb-filter-instruction_follow" onclick="setLbFilter('instruction_follow')"><i class="fa-solid fa-list-check mr-1"></i>Ins</button>
                     </div>
                     <div class="flex items-center gap-1.5 ml-auto">
+                      <button id="lb-node-filter-btn" onclick="toggleLbNodeFilter()" title="Show only selected node's results"
+                        class="bench-type-btn bench-type-btn-active">
+                        <i class="fa-solid fa-server mr-1 text-[8px]"></i>Node
+                      </button>
                       <button onclick="exportBenchmarksCSV()" title="Export filtered leaderboard as CSV"
                         class="btn btn-xs btn-neutral border-[#4c566a] font-tech text-[9px] px-2 gap-1">
                         <i class="fa-solid fa-file-csv text-[10px]"></i>CSV
@@ -2356,6 +2370,10 @@
                     <i class="fa-solid fa-trophy mr-2"></i>Run History
                   </h2>
                   <div class="flex gap-2 items-center">
+                    <button id="code-node-filter-btn" onclick="toggleLbNodeFilter()" title="Show only selected node's results"
+                      class="bench-type-btn bench-type-btn-active">
+                      <i class="fa-solid fa-server mr-1 text-[8px]"></i>Node
+                    </button>
                     <span class="text-[9px] font-mono text-[#4c566a]">Filter by language:</span>
                     <select id="code-lang-filter" onchange="renderCodeBenchResults()" class="select select-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-[10px] focus:border-[#88c0d0] focus:outline-none">
                       <option value="">All languages</option>
@@ -2512,9 +2530,15 @@
 
               <!-- Run history -->
               <div class="tech-panel tech-header-accent rounded-xl p-4 flex flex-col gap-3">
-                <h2 class="text-sm font-tech font-bold uppercase tracking-wider text-[#88c0d0]">
-                  <i class="fa-solid fa-clock-rotate-left mr-2"></i>Run History
-                </h2>
+                <div class="flex items-center justify-between">
+                  <h2 class="text-sm font-tech font-bold uppercase tracking-wider text-[#88c0d0]">
+                    <i class="fa-solid fa-clock-rotate-left mr-2"></i>Run History
+                  </h2>
+                  <button id="halluc-node-filter-btn" onclick="toggleLbNodeFilter()" title="Show only selected node's results"
+                    class="bench-type-btn bench-type-btn-active">
+                    <i class="fa-solid fa-server mr-1 text-[8px]"></i>Node
+                  </button>
+                </div>
                 <div id="halluc-history">
                   <div class="text-center text-[#4c566a] text-xs font-mono py-8">No hallucination tests yet. Select a model and run.</div>
                 </div>
@@ -2653,11 +2677,10 @@
         </div>
 
         <!-- PANEL 8: SETTINGS -->
-        <div id="ws-panel-settings" class="ws-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div id="ws-panel-settings" class="ws-panel hidden flex flex-col gap-6">
 
-          <!-- Left col: Model Update Scheduler -->
-          <div class="lg:col-span-5 flex flex-col gap-6">
-            <div class="tech-panel tech-header-accent rounded-xl p-4 flex flex-col">
+          <!-- Model Update Scheduler -->
+          <div class="tech-panel tech-header-accent rounded-xl p-4 flex flex-col">
               <div class="mb-3 pb-2 border-b border-[#4c566a]/40">
                 <h2 class="text-sm font-tech font-bold uppercase tracking-wider text-[#88c0d0]">
                   <i class="fa-solid fa-clock-rotate-left mr-2"></i>Model Update Scheduler
@@ -2688,22 +2711,189 @@
                 </div>
               </div>
             </div>
+
+        </div>
+
+        <!-- PANEL 9: FLEET OVERVIEW -->
+        <div id="ws-panel-fleet" class="ws-panel hidden flex flex-col gap-4">
+
+          <!-- Header -->
+          <div class="tech-panel tech-header-accent rounded-xl p-4 flex flex-col">
+            <div class="flex items-center justify-between mb-4 pb-2 border-b border-[#4c566a]/40">
+              <div class="flex items-center gap-3">
+                <h2 class="text-sm font-tech font-bold uppercase tracking-wider text-[#88c0d0]">
+                  <i class="fa-solid fa-network-wired mr-2"></i>Fleet Overview
+                </h2>
+                <span id="fleet-status-summary" class="text-[9px] font-mono text-[#4c566a]"></span>
+              </div>
+              <button onclick="fetchFleetOverview()" class="btn btn-xs btn-ghost text-[#4c566a] hover:text-[#88c0d0] gap-1 font-tech text-[10px]">
+                <i class="fa-solid fa-rotate text-[10px]"></i> REFRESH
+              </button>
+            </div>
+
+            <!-- Node cards grid -->
+            <div id="fleet-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+              <div class="text-center py-8 text-[#4c566a] italic text-xs col-span-full">
+                Loading fleet data…
+              </div>
+            </div>
           </div>
 
-          <!-- Right col: Update Ollama -->
-          <div class="lg:col-span-7 flex flex-col gap-6">
-            <div class="tech-panel tech-header-accent rounded-xl p-4 flex flex-col">
-              <div class="mb-3 pb-2 border-b border-[#4c566a]/40">
-                <h2 class="text-sm font-tech font-bold uppercase tracking-wider text-[#88c0d0]">
-                  <i class="fa-solid fa-cloud-arrow-up mr-2"></i>Update Ollama
-                </h2>
-                <p class="text-[10px] text-[#4c566a] mt-1">
-                  Update Ollama on a registered node via SSH.
-                  Linux: downloads the binary directly and restarts the systemd service — the installer is <em>not</em> used, preserving any custom service file.
-                  macOS: runs the official install script.
-                </p>
+          <!-- Deploy NEURO-AGENT -->
+          <div class="tech-panel tech-header-accent rounded-xl p-4 flex flex-col">
+            <div class="mb-3 pb-2 border-b border-[#4c566a]/40">
+              <h2 class="text-sm font-tech font-bold uppercase tracking-wider text-[#88c0d0]">
+                <i class="fa-solid fa-satellite-dish mr-2"></i>Deploy NEURO-AGENT
+              </h2>
+              <p class="text-[10px] text-[#4c566a] mt-1">
+                Cross-compile and install the <code class="text-[#a3be8c]">neuro-agent</code> binary on a remote node via SSH.
+                Automatically registers as a systemd service (Linux) or LaunchAgent (macOS) and returns the API key and TLS fingerprint to pre-fill node settings.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- Left: form -->
+              <div class="space-y-3">
+                <!-- Node selector -->
+                <div class="form-control">
+                  <label class="label py-1"><span class="label-text text-[10px] font-mono text-[#4c566a] uppercase">Node</span></label>
+                  <select id="agent-deploy-node" class="select select-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full">
+                    <option value="">— select node —</option>
+                  </select>
+                </div>
+
+                <!-- Stored key selector -->
+                <div class="form-control">
+                  <label class="label py-1"><span class="label-text text-[10px] font-mono text-[#4c566a] uppercase">SSH Key <span class="normal-case text-[#4c566a]">(optional — overrides agent/files)</span></span></label>
+                  <select id="agent-deploy-key-id" onchange="onAgentDeployKeyChange()"
+                          class="select select-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full">
+                    <option value="">— use agent / ~/.ssh/ keys —</option>
+                  </select>
+                </div>
+
+                <!-- SSH User + Port row -->
+                <div class="flex gap-2">
+                  <div class="form-control flex-1">
+                    <label class="label py-1"><span class="label-text text-[10px] font-mono text-[#4c566a] uppercase">SSH User</span></label>
+                    <input id="agent-deploy-ssh-user" type="text" placeholder="e.g. ubuntu" autocomplete="off"
+                           class="input input-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
+                  </div>
+                  <div class="form-control w-24">
+                    <label class="label py-1"><span class="label-text text-[10px] font-mono text-[#4c566a] uppercase">SSH Port</span></label>
+                    <input id="agent-deploy-ssh-port" type="number" placeholder="22" value="22" min="1" max="65535"
+                           class="input input-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
+                  </div>
+                </div>
+
+                <!-- Auth method toggle -->
+                <div class="flex items-center gap-3">
+                  <span class="text-[10px] font-mono text-[#4c566a] uppercase">Auth</span>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="radio" name="agent-deploy-auth" value="password" checked
+                           onchange="toggleAgentDeployAuth('password')" class="radio radio-xs radio-info" />
+                    <span class="text-[10px] font-mono text-[#d8dee9]">Password</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="radio" name="agent-deploy-auth" value="key"
+                           onchange="toggleAgentDeployAuth('key')" class="radio radio-xs radio-info" />
+                    <span class="text-[10px] font-mono text-[#d8dee9]">SSH Key <span class="text-[#4c566a]">(~/.ssh/)</span></span>
+                  </label>
+                </div>
+
+                <!-- SSH Password (hidden when using key) -->
+                <div id="agent-deploy-pass-row" class="form-control">
+                  <label class="label py-1"><span class="label-text text-[10px] font-mono text-[#4c566a] uppercase">SSH Password</span></label>
+                  <input id="agent-deploy-ssh-pass" type="password" placeholder="SSH password" autocomplete="new-password"
+                         class="input input-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
+                </div>
+
+                <!-- Sudo Password -->
+                <div class="form-control">
+                  <label class="label py-1"><span class="label-text text-[10px] font-mono text-[#4c566a] uppercase">Sudo Password <span class="text-[#4c566a] normal-case">(if required)</span></span></label>
+                  <input id="agent-deploy-sudo-pass" type="password" placeholder="sudo password" autocomplete="new-password"
+                         class="input input-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
+                </div>
+
+                <!-- Agent port -->
+                <div class="form-control">
+                  <label class="label py-1"><span class="label-text text-[10px] font-mono text-[#4c566a] uppercase">Agent Port <span class="text-[#4c566a] normal-case">(default 11435)</span></span></label>
+                  <input id="agent-deploy-port" type="number" placeholder="11435" value="11435" min="1" max="65535"
+                         class="input input-xs bg-[#2e3440]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-24" />
+                </div>
+
+                <!-- Action -->
+                <div class="flex items-center gap-2 pt-1">
+                  <button id="agent-deploy-btn" onclick="startAgentDeploy()"
+                          class="btn btn-xs btn-info font-tech uppercase tracking-wide px-4">
+                    <i class="fa-solid fa-satellite-dish mr-1.5"></i>Deploy Agent (Push)
+                  </button>
+                  <button id="agent-pull-btn" onclick="showPullBootstrapCmd()"
+                          class="btn btn-xs btn-ghost border border-[#4c566a] hover:border-[#88c0d0] font-tech uppercase tracking-wide px-4 text-[#d8dee9]">
+                    <i class="fa-solid fa-download mr-1.5"></i>Manual Join (Pull)
+                  </button>
+                  <span id="agent-deploy-status" class="text-[10px] font-mono text-[#4c566a]"></span>
+                </div>
+
+                <!-- Pull Bootstrap result (shown after click) -->
+                <div id="agent-pull-instructions" class="hidden mt-2 p-3 rounded-lg bg-[#161820] border border-[#81a1c1]/40 space-y-2">
+                  <div class="text-[9px] font-mono text-[#81a1c1] uppercase tracking-wide">Manual Join (Pull bootstrap script)</div>
+                  <p class="text-[10px] text-[#d8dee9] leading-relaxed">
+                    Copy and run this command on the remote node to install and register the agent automatically without needing SSH:
+                  </p>
+                  <div class="flex gap-2">
+                    <input id="agent-pull-cmd" type="text" readonly
+                           class="input input-xs bg-[#2e3440] border-[#4c566a] font-mono text-[10px] focus:outline-none text-[#88c0d0] flex-1" />
+                    <button onclick="copyPullCmd()" class="btn btn-xs btn-info font-tech uppercase">Copy</button>
+                  </div>
+                </div>
+
+                <!-- Credentials result (shown after successful deploy) -->
+                <div id="agent-deploy-creds" class="hidden mt-2 p-3 rounded-lg bg-[#161820] border border-[#a3be8c]/40 space-y-1.5">
+                  <div class="text-[9px] font-mono text-[#a3be8c] uppercase tracking-wide mb-1">Agent credentials — copy to node settings</div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[9px] font-mono text-[#4c566a] uppercase w-20 shrink-0">API Key</span>
+                    <code id="agent-deploy-creds-key" class="text-[10px] font-mono text-[#d8dee9] break-all flex-1"></code>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[9px] font-mono text-[#4c566a] uppercase w-20 shrink-0">Fingerprint</span>
+                    <code id="agent-deploy-creds-fp" class="text-[10px] font-mono text-[#d8dee9] break-all flex-1"></code>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[9px] font-mono text-[#4c566a] uppercase w-20 shrink-0">Port</span>
+                    <code id="agent-deploy-creds-port" class="text-[10px] font-mono text-[#d8dee9]"></code>
+                  </div>
+                  <button onclick="applyAgentCredentials()" class="btn btn-xs btn-success font-tech uppercase tracking-wide mt-2 w-full">
+                    <i class="fa-solid fa-floppy-disk mr-1.5"></i>Apply to Node Settings
+                  </button>
+                </div>
               </div>
 
+              <!-- Right: output terminal -->
+              <div class="flex flex-col">
+                <span class="text-[9px] font-mono text-[#4c566a] uppercase mb-1">Output</span>
+                <div id="agent-deploy-output"
+                     class="flex-1 min-h-[220px] bg-[#161820] border border-[#4c566a]/40 rounded-lg p-2 text-[10px] font-mono text-[#e5e9f0] space-y-0.5 overflow-y-auto scrollbar-thin">
+                  <div class="text-[#4c566a] italic">Deploy an agent to see output here.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Update Ollama -->
+          <div class="tech-panel tech-header-accent rounded-xl p-4 flex flex-col">
+            <div class="mb-3 pb-2 border-b border-[#4c566a]/40">
+              <h2 class="text-sm font-tech font-bold uppercase tracking-wider text-[#88c0d0]">
+                <i class="fa-solid fa-cloud-arrow-up mr-2"></i>Update Ollama
+              </h2>
+              <p class="text-[10px] text-[#4c566a] mt-1">
+                Update Ollama on a registered node via SSH.
+                Linux: downloads the binary directly and restarts the systemd service — the installer is <em>not</em> used, preserving any custom service file.
+                macOS: runs the official install script.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- Left: form -->
               <div class="space-y-3">
                 <!-- Node selector -->
                 <div class="form-control">
@@ -2773,62 +2963,37 @@
                   </button>
                   <span id="ollama-update-status" class="text-[10px] font-mono text-[#4c566a]"></span>
                 </div>
+              </div>
 
-                <!-- Output terminal -->
+              <!-- Right: output terminal -->
+              <div class="flex flex-col">
+                <span class="text-[9px] font-mono text-[#4c566a] uppercase mb-1">Output</span>
                 <div id="ollama-update-output"
-                     class="hidden max-h-48 bg-[#161820] border border-[#4c566a]/40 rounded-lg p-2 text-[10px] font-mono text-[#e5e9f0] space-y-0.5 overflow-y-auto scrollbar-thin">
+                     class="flex-1 min-h-[180px] bg-[#161820] border border-[#4c566a]/40 rounded-lg p-2 text-[10px] font-mono text-[#e5e9f0] space-y-0.5 overflow-y-auto scrollbar-thin">
+                  <div class="text-[#4c566a] italic">Run an update to see output here.</div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- SSH Key Store — full-width row -->
-          <div class="lg:col-span-12 flex flex-col gap-6">
-            <div class="tech-panel tech-header-accent rounded-xl p-4 flex flex-col">
-              <div class="mb-3 pb-2 border-b border-[#4c566a]/40 flex items-center justify-between">
-                <div>
-                  <h2 class="text-sm font-tech font-bold uppercase tracking-wider text-[#88c0d0]">
-                    <i class="fa-solid fa-key mr-2"></i>SSH Key Store
-                  </h2>
-                  <p class="text-[10px] text-[#4c566a] mt-1">
-                    Stored keys are AES-256-GCM encrypted at rest. Key material never leaves the server — only the label, username, and fingerprint are returned to the UI.
-                    Use this as a fallback when no SSH agent or <code class="text-[#a3be8c]">~/.ssh/</code> keys are available (e.g. Docker deployments).
-                  </p>
-                </div>
-                <button onclick="openAddSSHKeyModal()"
-                        class="btn btn-xs btn-info font-tech uppercase tracking-wide shrink-0 ml-4">
-                  <i class="fa-solid fa-plus mr-1"></i>Add Key
-                </button>
-              </div>
-              <div id="ssh-keys-list" class="font-mono text-xs text-[#4c566a] italic">Loading…</div>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- PANEL 9: FLEET OVERVIEW -->
-        <div id="ws-panel-fleet" class="ws-panel hidden flex flex-col gap-4">
-
-          <!-- Header -->
+          <!-- SSH Key Store -->
           <div class="tech-panel tech-header-accent rounded-xl p-4 flex flex-col">
-            <div class="flex items-center justify-between mb-4 pb-2 border-b border-[#4c566a]/40">
-              <div class="flex items-center gap-3">
+            <div class="mb-3 pb-2 border-b border-[#4c566a]/40 flex items-center justify-between">
+              <div>
                 <h2 class="text-sm font-tech font-bold uppercase tracking-wider text-[#88c0d0]">
-                  <i class="fa-solid fa-network-wired mr-2"></i>Fleet Overview
+                  <i class="fa-solid fa-key mr-2"></i>SSH Key Store
                 </h2>
-                <span id="fleet-status-summary" class="text-[9px] font-mono text-[#4c566a]"></span>
+                <p class="text-[10px] text-[#4c566a] mt-1">
+                  Stored keys are AES-256-GCM encrypted at rest. Key material never leaves the server — only the label, username, and fingerprint are returned to the UI.
+                  Use this as a fallback when no SSH agent or <code class="text-[#a3be8c]">~/.ssh/</code> keys are available (e.g. Docker deployments).
+                </p>
               </div>
-              <button onclick="fetchFleetOverview()" class="btn btn-xs btn-ghost text-[#4c566a] hover:text-[#88c0d0] gap-1 font-tech text-[10px]">
-                <i class="fa-solid fa-rotate text-[10px]"></i> REFRESH
+              <button onclick="openAddSSHKeyModal()"
+                      class="btn btn-xs btn-info font-tech uppercase tracking-wide shrink-0 ml-4">
+                <i class="fa-solid fa-plus mr-1"></i>Add Key
               </button>
             </div>
-
-            <!-- Node cards grid -->
-            <div id="fleet-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-              <div class="text-center py-8 text-[#4c566a] italic text-xs col-span-full">
-                Loading fleet data…
-              </div>
-            </div>
+            <div id="ssh-keys-list" class="font-mono text-xs text-[#4c566a] italic">Loading…</div>
           </div>
 
         </div>
@@ -3041,6 +3206,33 @@
           </div>
         </div>
 
+        <!-- neuro-agent (optional) -->
+        <details class="group border-t border-[#4c566a]/30 pt-3">
+          <summary class="text-[10px] font-mono text-[#88c0d0] cursor-pointer hover:text-[#8fbcbb] list-none flex items-center gap-1.5 font-bold uppercase tracking-wider select-none">
+            <i class="fa-solid fa-chevron-right text-[8px] group-open:rotate-90 transition-transform"></i>
+            neuro-agent <span class="text-[#4c566a] font-normal normal-case ml-1">(optional — real CPU/RAM/VRAM telemetry)</span>
+          </summary>
+          <div class="mt-3 flex flex-col gap-3">
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-1 form-control">
+                <label class="label pb-0.5"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Port</span></label>
+                <input type="number" id="add-server-agent-port" placeholder="11435" min="1" max="65535"
+                       class="input input-sm bg-[#242933]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
+              </div>
+              <div class="col-span-2 form-control">
+                <label class="label pb-0.5"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">API Key</span></label>
+                <input type="password" id="add-server-agent-key" placeholder="Paste key from neuro-agent startup"
+                       class="input input-sm bg-[#242933]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
+              </div>
+            </div>
+            <div class="form-control">
+              <label class="label pb-0.5"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">TLS Fingerprint</span></label>
+              <input type="text" id="add-server-agent-fingerprint" placeholder="Paste fingerprint from neuro-agent startup"
+                     class="input input-sm bg-[#242933]/60 border-[#4c566a] font-mono text-[9px] focus:border-[#88c0d0] focus:outline-none w-full" />
+            </div>
+          </div>
+        </details>
+
 	        <div class="modal-action mt-6 gap-2">
 	          <button type="button" onclick="testNodeConnection('add')" class="btn btn-sm btn-outline btn-info font-tech text-xs">TEST_AUTH</button>
 	          <button type="button" onclick="closeAddServerModal()" class="btn btn-sm btn-ghost font-tech text-xs">CANCEL</button>
@@ -3124,6 +3316,38 @@
 	                   class="input input-sm bg-[#242933]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
 	          </div>
 	        </div>
+
+        <!-- neuro-agent (optional) -->
+        <details class="group border-t border-[#4c566a]/30 pt-3" id="edit-agent-details">
+          <summary class="text-[10px] font-mono text-[#88c0d0] cursor-pointer hover:text-[#8fbcbb] list-none flex items-center gap-1.5 font-bold uppercase tracking-wider select-none">
+            <i class="fa-solid fa-chevron-right text-[8px] group-open:rotate-90 transition-transform"></i>
+            neuro-agent <span class="text-[#4c566a] font-normal normal-case ml-1">(optional — real CPU/RAM/VRAM telemetry)</span>
+          </summary>
+          <div class="mt-3 flex flex-col gap-3">
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-1 form-control">
+                <label class="label pb-0.5"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">Port</span></label>
+                <input type="number" id="edit-server-agent-port" placeholder="11435" min="1" max="65535"
+                       class="input input-sm bg-[#242933]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
+              </div>
+              <div class="col-span-2 form-control">
+                <label class="label pb-0.5"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">API Key</span></label>
+                <input type="password" id="edit-server-agent-key" placeholder="Leave blank to keep saved key"
+                       class="input input-sm bg-[#242933]/60 border-[#4c566a] font-mono text-xs focus:border-[#88c0d0] focus:outline-none w-full" />
+              </div>
+            </div>
+            <div class="form-control">
+              <label class="label pb-0.5"><span class="label-text font-tech text-[10px] uppercase text-[#88c0d0]">TLS Fingerprint</span></label>
+              <input type="text" id="edit-server-agent-fingerprint" placeholder="Leave blank to keep saved fingerprint"
+                     class="input input-sm bg-[#242933]/60 border-[#4c566a] font-mono text-[9px] focus:border-[#88c0d0] focus:outline-none w-full" />
+            </div>
+            <div class="flex justify-end">
+              <button type="button" onclick="testAgentConnection('edit')" class="btn btn-xs btn-outline font-tech text-[9px]" style="border-color:#88c0d0;color:#88c0d0;">
+                <i class="fa-solid fa-plug text-[8px] mr-1"></i>TEST AGENT
+              </button>
+            </div>
+          </div>
+        </details>
 
 	        <div class="modal-action mt-6 gap-2">
 	          <button type="button" onclick="testNodeConnection('edit')" class="btn btn-sm btn-outline btn-info font-tech text-xs">TEST_AUTH</button>
@@ -4128,6 +4352,19 @@
   <div id="toast-container" class="toast toast-end toast-bottom z-50 p-6 space-y-2">
     <!-- Toast notifications dynamically injected here -->
   </div>
+
+  <!-- Confirm dialog — singleton, driven by showConfirm() in app.js -->
+  <dialog id="confirm-modal" class="modal">
+    <div class="modal-box bg-[#2e3440] border border-[#4c566a] shadow-2xl p-6 max-w-sm rounded-xl">
+      <h3 id="confirm-modal-title" class="font-tech text-[#88c0d0] text-sm mb-3 uppercase tracking-widest"></h3>
+      <p id="confirm-modal-message" class="text-[#d8dee9] text-xs leading-relaxed whitespace-pre-wrap mb-6"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-modal-cancel" class="btn btn-sm btn-ghost text-[#4c566a] hover:text-[#d8dee9] font-tech text-xs">CANCEL</button>
+        <button id="confirm-modal-ok" class="btn btn-sm btn-error font-tech text-xs">CONFIRM</button>
+      </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+  </dialog>
 
   <!-- App Script -->
   <script src="/static/js/app.js?v={{.version}}"></script>

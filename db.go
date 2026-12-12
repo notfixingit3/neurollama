@@ -10,17 +10,23 @@ import (
 )
 
 type Server struct {
-	ID             string  `json:"id"`
-	Name           string  `json:"name"`
-	URL            string  `json:"url"`
-	IsActive       bool    `json:"isActive"`
-	VramGB         float64 `json:"vramGb,omitempty"` // manually configured total GPU VRAM (GB)
-	AuthType       string  `json:"authType,omitempty"`
-	AuthToken      string  `json:"authToken,omitempty"`
-	AuthUsername   string  `json:"authUsername,omitempty"`
-	AuthPassword   string  `json:"authPassword,omitempty"`
-	AuthHeaderName string  `json:"authHeaderName,omitempty"`
-	AuthHeaderVal  string  `json:"authHeaderVal,omitempty"`
+	ID               string  `json:"id"`
+	Name             string  `json:"name"`
+	URL              string  `json:"url"`
+	IsActive         bool    `json:"isActive"`
+	VramGB           float64 `json:"vramGb,omitempty"` // manually configured total GPU VRAM (GB)
+	AuthType         string  `json:"authType,omitempty"`
+	AuthToken        string  `json:"authToken,omitempty"`
+	AuthUsername     string  `json:"authUsername,omitempty"`
+	AuthPassword     string  `json:"authPassword,omitempty"`
+	AuthHeaderName   string  `json:"authHeaderName,omitempty"`
+	AuthHeaderVal    string  `json:"authHeaderVal,omitempty"`
+	AgentPort        int     `json:"agentPort,omitempty"`        // neuro-agent port (default 11435)
+	AgentKey         string  `json:"agentKey,omitempty"`         // Bearer token for neuro-agent
+	AgentFingerprint string  `json:"agentFingerprint,omitempty"` // SHA-256 of agent TLS cert DER
+	AgentSSHUser     string  `json:"agentSSHUser,omitempty"`     // SSH user used for last agent deploy
+	AgentSSHPort     int     `json:"agentSSHPort,omitempty"`     // SSH port used for last agent deploy
+	AgentSSHKeyID    string  `json:"agentSSHKeyID,omitempty"`    // SSH key ID used for last agent deploy
 }
 
 type Config struct {
@@ -241,7 +247,7 @@ func MergeAuthFields(existing Server, authType, authToken, authUsername, authPas
 }
 
 // AddServer adds a new server and returns it
-func AddServer(name, url, authType, authToken, authUsername, authPassword, authHeaderName, authHeaderVal string, vramGB float64) (Server, error) {
+func AddServer(name, url, authType, authToken, authUsername, authPassword, authHeaderName, authHeaderVal string, vramGB float64, agentPort int, agentKey, agentFingerprint string) (Server, error) {
 	mu.Lock()
 	defer mu.Unlock()
 
@@ -251,17 +257,20 @@ func AddServer(name, url, authType, authToken, authUsername, authPassword, authH
 	}
 
 	newServer := Server{
-		ID:             generateID(),
-		Name:           name,
-		URL:            url,
-		IsActive:       len(servers) == 0, // make active if it's the first server
-		VramGB:         vramGB,
-		AuthType:       authType,
-		AuthToken:      authToken,
-		AuthUsername:   authUsername,
-		AuthPassword:   authPassword,
-		AuthHeaderName: authHeaderName,
-		AuthHeaderVal:  authHeaderVal,
+		ID:               generateID(),
+		Name:             name,
+		URL:              url,
+		IsActive:         len(servers) == 0,
+		VramGB:           vramGB,
+		AuthType:         authType,
+		AuthToken:        authToken,
+		AuthUsername:     authUsername,
+		AuthPassword:     authPassword,
+		AuthHeaderName:   authHeaderName,
+		AuthHeaderVal:    authHeaderVal,
+		AgentPort:        agentPort,
+		AgentKey:         agentKey,
+		AgentFingerprint: agentFingerprint,
 	}
 
 	servers = append(servers, newServer)
@@ -273,7 +282,7 @@ func AddServer(name, url, authType, authToken, authUsername, authPassword, authH
 }
 
 // EditServer updates an existing server's details
-func EditServer(id, name, url, authType, authToken, authUsername, authPassword, authHeaderName, authHeaderVal string, vramGB float64) (Server, error) {
+func EditServer(id, name, url, authType, authToken, authUsername, authPassword, authHeaderName, authHeaderVal string, vramGB float64, agentPort int, agentKey, agentFingerprint, agentSSHUser, agentSSHKeyID string, agentSSHPort int) (Server, error) {
 	mu.Lock()
 	defer mu.Unlock()
 
@@ -286,15 +295,31 @@ func EditServer(id, name, url, authType, authToken, authUsername, authPassword, 
 		if s.ID == id {
 			authType, authToken, authUsername, authPassword, authHeaderName, authHeaderVal = MergeAuthFields(s, authType, authToken, authUsername, authPassword, authHeaderName, authHeaderVal)
 
-			servers[i].Name = name
-			servers[i].URL = url
-			servers[i].VramGB = vramGB
-			servers[i].AuthType = authType
-			servers[i].AuthToken = authToken
-			servers[i].AuthUsername = authUsername
-			servers[i].AuthPassword = authPassword
-			servers[i].AuthHeaderName = authHeaderName
-			servers[i].AuthHeaderVal = authHeaderVal
+			servers[i].Name             = name
+			servers[i].URL              = url
+			servers[i].VramGB           = vramGB
+			servers[i].AuthType         = authType
+			servers[i].AuthToken        = authToken
+			servers[i].AuthUsername     = authUsername
+			servers[i].AuthPassword     = authPassword
+			servers[i].AuthHeaderName   = authHeaderName
+			servers[i].AuthHeaderVal    = authHeaderVal
+			servers[i].AgentPort        = agentPort
+			if agentKey != "" {
+				servers[i].AgentKey = agentKey
+			}
+			if agentFingerprint != "" {
+				servers[i].AgentFingerprint = agentFingerprint
+			}
+			if agentSSHUser != "" {
+				servers[i].AgentSSHUser = agentSSHUser
+			}
+			if agentSSHKeyID != "" {
+				servers[i].AgentSSHKeyID = agentSSHKeyID
+			}
+			if agentSSHPort > 0 {
+				servers[i].AgentSSHPort = agentSSHPort
+			}
 			if err := SaveConfigInternal(); err != nil {
 				return Server{}, err
 			}
