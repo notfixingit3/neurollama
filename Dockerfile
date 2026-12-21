@@ -1,5 +1,5 @@
 # Stage 1: Build the statically linked Go binary
-FROM golang:1.27.4-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 
 WORKDIR /src
 
@@ -21,8 +21,8 @@ FROM alpine:latest
 
 WORKDIR /app
 
-# Install security and standard utilities
-RUN apk add --no-cache ca-certificates tzdata
+# Upgrade base packages for security fixes and install standard utilities
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata
 
 # Create data directory for volume persistence
 RUN mkdir -p /app/data
