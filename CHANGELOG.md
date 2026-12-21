@@ -7,6 +7,7 @@ All notable changes to NEUROLLAMA are documented here.
 ## [Unreleased]
 
 ### Added
+- **CVE scanning workflow** — `.github/workflows/security.yml` runs Trivy (filesystem and Docker image, pinned action SHA, Trivy `v0.77.0`) and `govulncheck` on PRs and pushes to `main`, weekly on Mondays at 08:00 UTC, and on manual dispatch.
 - **Pull request CI** — `.github/workflows/ci.yml` runs on every pull request (any base branch) and on pushes to `main` and `dev`. The job reads the Go version from `go.mod`, downloads modules with `go mod download` (lockfile `go.sum`), and compiles with `CGO_ENABLED=0 go build -o /dev/null .`. Run those two commands locally to match CI. Tagged releases stay in `.github/workflows/release.yml`.
 
 ### Changed

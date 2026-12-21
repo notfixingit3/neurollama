@@ -324,6 +324,8 @@ EXPOSE 8811
 CMD ["./neurollama"]
 ```
 
+**CVE scanning:** `.github/workflows/security.yml` runs Trivy (filesystem + image) and `govulncheck` on PRs and pushes to `main`, and weekly on Mondays.
+
 ---
 
 ## ✅ Continuous integration
