@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-v0.2.25--beta.1-bf616a?style=for-the-badge&logo=git&logoColor=white" alt="Version v0.2.25-beta.1" />
-  <a href="https://golang.org/"><img src="https://img.shields.io/badge/Go-1.27.4-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version" /></a>
+  <a href="https://golang.org/"><img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version" /></a>
   <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-4.3%2B-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" /></a>
   <a href="https://daisyui.com/"><img src="https://img.shields.io/badge/daisyUI-5.5%2B-5A0EF8?style=for-the-badge&logo=daisyui&logoColor=white" alt="DaisyUI" /></a>
   <a href="https://github.com/notfixingit3/neurollama/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-a3be8c?style=for-the-badge" alt="MIT License" /></a>
@@ -217,7 +217,7 @@ Validate SQLite, data-directory writability, static assets, active Ollama reacha
 
 | Layer | Technology |
 |---|---|
-| Backend | Go 1.27.4, [Gin](https://github.com/gin-gonic/gin) |
+| Backend | Go 1.27.5, [Gin](https://github.com/gin-gonic/gin) |
 | Database | SQLite via `modernc.org/sqlite` (CGO-free) |
 | Frontend | Vanilla HTML5/JS (ES6), no framework |
 | CSS | Tailwind CSS v4 (standalone CLI), DaisyUI v5, Nord theme |
@@ -230,7 +230,7 @@ Validate SQLite, data-directory writability, static assets, active Ollama reacha
 
 ### Prerequisites
 
-- [Go](https://go.dev/doc/install) 1.27.4+
+- [Go](https://go.dev/doc/install) 1.27.5+
 - A running [Ollama](https://ollama.com/) instance. For remote nodes, start Ollama with:
   ```bash
   OLLAMA_ORIGINS="*" ollama serve
@@ -309,7 +309,7 @@ The Dockerfile uses a two-stage build. No Node/npm steps — CSS is pre-compiled
 
 ```dockerfile
 # builder
-FROM golang:1.27.4-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 WORKDIR /app
 COPY . .
 RUN go build -ldflags="-s -w" -o neurollama .
@@ -317,6 +317,7 @@ RUN go build -ldflags="-s -w" -o neurollama .
 # runtime
 FROM alpine:latest
 WORKDIR /app
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata
 COPY --from=builder /app/neurollama .
 COPY --from=builder /app/templates ./templates
 COPY --from=builder /app/static ./static
@@ -324,11 +325,13 @@ EXPOSE 8811
 CMD ["./neurollama"]
 ```
 
+**CVE scanning:** `.github/workflows/security.yml` runs Trivy (filesystem + image) and `govulncheck` on PRs and pushes to `main`, and weekly on Mondays.
+
 ---
 
 ## ✅ Continuous integration
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request, whatever base branch it targets (`main`, `dev`, or another branch), and on pushes to `main` and `dev`. It installs modules from `go.sum` and compiles the binary. Go is taken from the `go` line in `go.mod` (1.27.4). CSS stays pre-built; CI does not rebuild it. Tagged releases are still produced by `.github/workflows/release.yml`.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request, whatever base branch it targets (`main`, `dev`, or another branch), and on pushes to `main` and `dev`. It installs modules from `go.sum` and compiles the binary. Go is taken from the `go` line in `go.mod` (1.27.5). CSS stays pre-built; CI does not rebuild it. Tagged releases are still produced by `.github/workflows/release.yml`.
 
 Run the same checks locally:
 

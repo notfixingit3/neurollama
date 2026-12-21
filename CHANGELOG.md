@@ -7,10 +7,14 @@ All notable changes to NEUROLLAMA are documented here.
 ## [Unreleased]
 
 ### Added
+- **CVE scanning workflow** — `.github/workflows/security.yml` runs Trivy (filesystem and Docker image, pinned action SHA, Trivy `v0.77.0`) and `govulncheck` on PRs and pushes to `main`, weekly on Mondays at 08:00 UTC, and on manual dispatch.
 - **Pull request CI** — `.github/workflows/ci.yml` runs on every pull request (any base branch) and on pushes to `main` and `dev`. The job reads the Go version from `go.mod`, downloads modules with `go mod download` (lockfile `go.sum`), and compiles with `CGO_ENABLED=0 go build -o /dev/null .`. Run those two commands locally to match CI. Tagged releases stay in `.github/workflows/release.yml`.
 
 ### Changed
 - **Go 1.27.4 & GitHub Actions upgrades** — bumped the Go toolchain from `1.26.3` to `1.27.4` in `go.mod`, `Dockerfile` (`golang:1.27.4-alpine`), and `.github/workflows/release.yml`; upgraded release workflow actions (`actions/checkout` v4 → v7, `actions/setup-go` v5 → v7, `softprops/action-gh-release` v2 → v3).
+
+### Fixed
+- **Go 1.27.5 & Alpine runtime CVE fixes** — bumped Go from `1.27.4` to `1.27.5` in `go.mod`, `Dockerfile` (`golang:1.27.5-alpine`), and `.github/workflows/release.yml` to resolve 6 Go standard library HIGH vulnerabilities (`GO-2026-7037`, `GO-2026-7038`, `GO-2026-7039`, `GO-2026-7049`, `GO-2026-7051`, `GO-2026-7052` / `CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97050`, `-97053`); added `apk upgrade --no-cache` to the Alpine runtime stage in `Dockerfile` to upgrade `busybox`, `busybox-binsh`, and `ssl_client` past `1.38.0-r12` (`CVE-2026-124747`).
 
 ---
 

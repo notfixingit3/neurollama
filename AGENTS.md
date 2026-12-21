@@ -38,12 +38,12 @@ Self-hosted Go web app for managing local & remote Ollama nodes. Nord-themed das
 | CSS/styling | `tailwind/input.css` | Tailwind v4 + DaisyUI imports |
 | DaisyUI components | `tailwind/lib/daisyui.css` | Vendored DaisyUI v5 styles |
 | Themes | `tailwind/lib/themes.css` | Vendored DaisyUI v5 themes (includes Nord) |
-| Docker build | `Dockerfile` | Multi-stage: golang:1.27.4-alpine → alpine:latest |
+| Docker build | `Dockerfile` | Multi-stage: golang:1.27.5-alpine → alpine:latest |
 | Pull request CI | `.github/workflows/ci.yml` | `go mod download` + `CGO_ENABLED=0 go build` on every pull request and on push to `main` and `dev` |
 | CI/CD release | `.github/workflows/release.yml` | Tag-triggered release with auto-generated notes; compile check on push to `dev` only |
 
 ## CONVENTIONS
-- **Go version**: 1.27.4
+- **Go version**: 1.27.5
 - **Frontend**: Vanilla JS only — no React, Vue, etc.
 - **CSS build**: Tailwind v4 standalone CLI binary (`./tailwindcss`) — no Node.js/npm locally
 - **DaisyUI v5 specific**:
